@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { DocumentModal } from "@/components/DocumentModal";
 import { LogisticsPanel } from "@/components/LogisticsPanel";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { OrderTrackerCard } from "@/components/OrderTrackerCard";
 import {
@@ -345,8 +346,11 @@ export default function HomePage() {
                     </h1>
                     <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-zinc-400">
                       Consulta políticas de cambios, devoluciones y entregas con fuentes
-                      verificables, rastrea pedidos ficticios (`LYX-XXXX`) o revisa
-                      indicadores logísticos.
+                      verificables, rastrea pedidos ficticios (
+                      <code className="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-cyan-300">
+                        LYX-XXXX
+                      </code>
+                      ) o revisa indicadores logísticos.
                     </p>
 
                     <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
@@ -378,7 +382,11 @@ export default function HomePage() {
                             : "border border-borderSubtle bg-elevated text-zinc-200"
                         }`}
                       >
-                        <div className="whitespace-pre-wrap">{msg.content}</div>
+                        {msg.role === "assistant" ? (
+                          <MarkdownRenderer content={msg.content} />
+                        ) : (
+                          <div className="whitespace-pre-wrap">{msg.content}</div>
+                        )}
 
                         {/* Tarjeta de pedido si aplica */}
                         {msg.orderData && (

@@ -2,6 +2,7 @@
 
 import { FileText, X } from "lucide-react";
 import type { DocumentDetail } from "@/lib/types";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 
 interface DocumentModalProps {
   doc: DocumentDetail | null;
@@ -60,46 +61,12 @@ export function DocumentModal({
               <div className="h-4 w-5/6 rounded bg-zinc-800" />
             </div>
           ) : (
-            <div className="space-y-3 whitespace-pre-wrap font-sans">
-              {doc?.content.split("\n").map((line, i) => {
-                if (line.startsWith("# ")) {
-                  return (
-                    <h1 key={i} className="text-lg font-bold text-white">
-                      {line.replace("# ", "")}
-                    </h1>
-                  );
-                }
-                if (line.startsWith("## ")) {
-                  const heading = line.replace("## ", "");
-                  const isHighlighted =
-                    highlightSection &&
-                    heading.toLowerCase().includes(highlightSection.toLowerCase());
-                  return (
-                    <h2
-                      key={i}
-                      className={`mt-4 rounded-md px-2 py-1 text-sm font-semibold ${
-                        isHighlighted
-                          ? "border border-cyan-500/40 bg-cyan-500/10 text-cyan-200"
-                          : "text-white"
-                      }`}
-                    >
-                      {heading}
-                    </h2>
-                  );
-                }
-                if (line.startsWith("> ")) {
-                  return (
-                    <div
-                      key={i}
-                      className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
-                    >
-                      {line.replace("> ", "")}
-                    </div>
-                  );
-                }
-                return <p key={i}>{line}</p>;
-              })}
-            </div>
+            doc && (
+              <MarkdownRenderer
+                content={doc.content}
+                highlightSection={highlightSection}
+              />
+            )
           )}
         </div>
       </div>
