@@ -1,0 +1,75 @@
+[
+  {
+    "code": "LYX-1001",
+    "customer_alias": "Camila Paredes (Demo)",
+    "status": "en_ruta",
+    "district": "Miraflores",
+    "items": [
+      { "sku": "DEMO-AUD-01", "name": "Audífonos Inalámbricos Studio (Demo)", "qty": 1, "price_pen": 289.0 }
+    ],
+    "total_pen": 289.0,
+    "estimated_delivery": "2026-12-18",
+    "tracking_note": "Unidad de reparto salió del centro de distribución a las 09:40. Entrega estimada entre 14:00 y 18:00."
+  },
+  {
+    "code": "LYX-1002",
+    "customer_alias": "Mateo Quispe (Demo)",
+    "status": "en_preparacion",
+    "district": "San Borja",
+    "items": [
+      { "sku": "DEMO-CAF-02", "name": "Cafetera Espresso Compacta (Demo)", "qty": 1, "price_pen": 549.0 },
+      { "sku": "DEMO-TAZ-04", "name": "Set de Tazas Cerámica x4 (Demo)", "qty": 1, "price_pen": 79.0 }
+    ],
+    "total_pen": 628.0,
+    "estimated_delivery": "2026-12-19",
+    "tracking_note": "Pedido en zona de packing con embalaje protector para artículos frágiles."
+  },
+  {
+    "code": "LYX-1003",
+    "customer_alias": "Valeria Mendoza (Demo)",
+    "status": "entregado",
+    "district": "Santiago de Surco",
+    "items": [
+      { "sku": "DEMO-ZAP-09", "name": "Zapatillas Running Urbanas Talla 38 (Demo)", "qty": 1, "price_pen": 219.0 }
+    ],
+    "total_pen": 219.0,
+    "estimated_delivery": "2026-12-15",
+    "tracking_note": "Entregado en portería el 2026-12-15 a las 16:12 con conformidad digital."
+  },
+  {
+    "code": "LYX-1004",
+    "customer_alias": "Diego Salazar (Demo)",
+    "status": "retrasado",
+    "district": "Los Olivos",
+    "items": [
+      { "sku": "DEMO-MON-12", "name": "Monitor 24 pulgadas Full HD (Demo)", "qty": 1, "price_pen": 699.0 }
+    ],
+    "total_pen": 699.0,
+    "estimated_delivery": "2026-12-17",
+    "tracking_note": "Retraso por congestión en ruta norte. Reprogramado para el siguiente bloque horario disponible."
+  },
+  {
+    "code": "LYX-1005",
+    "customer_alias": "Lucía Fernández (Demo)",
+    "status": "incidencia_reportada",
+    "district": "Magdalena del Mar",
+    "items": [
+      { "sku": "DEMO-LIC-07", "name": "Licuadora de Alta Potencia (Demo)", "qty": 1, "price_pen": 349.0 }
+    ],
+    "total_pen": 349.0,
+    "estimated_delivery": "2026-12-16",
+    "tracking_note": "Cliente reportó caja golpeada al recibir. Caso en revisión para recojo y reposición."
+  },
+  {
+    "code": "LYX-1006",
+    "customer_alias": "Andrés Huamán (Demo)",
+    "status": "listo_para_retiro",
+    "district": "San Isidro",
+    "items": [
+      { "sku": "DEMO-CAS-03", "name": "Casaca Impermeable Ligera Talla M (Demo)", "qty": 1, "price_pen": 189.0 }
+    ],
+    "total_pen": 189.0,
+    "estimated_delivery": "2026-12-17",
+    "tracking_note": "Disponible en Módulo de Demostración San Isidro. Presentar código LYX-1006."
+  }
+]

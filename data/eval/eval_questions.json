@@ -1,0 +1,54 @@
+[
+  {
+    "id": "eval-01",
+    "question": "¿Cuántos días tengo para cambiar una prenda o devolver un producto?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_section_keyword": "Plazos para cambios y devoluciones",
+    "should_escalate": false
+  },
+  {
+    "id": "eval-02",
+    "question": "¿En qué horario hacen las entregas a domicilio?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_section_keyword": "Horarios de reparto",
+    "should_escalate": false
+  },
+  {
+    "id": "eval-03",
+    "question": "Mi pedido llegó golpeado y roto, ¿qué debo hacer y qué fotos necesito?",
+    "expected_intent": "policies",
+    "expected_document_slug": "03_reporte_producto_danado",
+    "expected_section_keyword": "Evidencia requerida",
+    "should_escalate": false
+  },
+  {
+    "id": "eval-04",
+    "question": "¿Cómo se gestionan las incidencias de severidad alta en despacho?",
+    "expected_intent": "policies",
+    "expected_document_slug": "04_procedimiento_recepcion_despacho",
+    "expected_section_keyword": "Gestión de incidencias",
+    "should_escalate": false
+  },
+  {
+    "id": "eval-05",
+    "question": "¿Cuál es el estado de mi pedido LYX-1001?",
+    "expected_intent": "orders",
+    "expected_order_code": "LYX-1001",
+    "should_escalate": false
+  },
+  {
+    "id": "eval-06",
+    "question": "¿Cuántos pedidos pendientes, retrasos e incidencias hay hoy?",
+    "expected_intent": "logistics",
+    "should_escalate": false
+  },
+  {
+    "id": "eval-07",
+    "question": "¿Aceptan pagos con criptomonedas o tarjetas de fidelidad de aerolíneas?",
+    "expected_intent": "policies",
+    "expected_document_slug": null,
+    "should_escalate": true
+  }
+]

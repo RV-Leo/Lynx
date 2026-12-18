@@ -1,0 +1,47 @@
+{
+  "daily_metrics": [
+    {
+      "metric_date": "2026-12-17",
+      "pending_orders": 18,
+      "in_transit_orders": 24,
+      "delayed_orders": 4,
+      "delivered_today": 31,
+      "open_incidents": 3,
+      "on_time_rate": 89.5,
+      "notes": "Datos ficticios de demostración: ligera demora en ruta norte por congestión vehicular."
+    },
+    {
+      "metric_date": "2026-12-16",
+      "pending_orders": 15,
+      "in_transit_orders": 22,
+      "delayed_orders": 2,
+      "delivered_today": 38,
+      "open_incidents": 2,
+      "on_time_rate": 93.2,
+      "notes": "Operación simulada estable."
+    }
+  ],
+  "incidents": [
+    {
+      "order_code": "LYX-1005",
+      "category": "producto_danado",
+      "severity": "alta",
+      "status": "en_revision",
+      "summary": "Embalaje externo golpeado reportado dentro de las 48 horas; pendiente recojo en Magdalena del Mar."
+    },
+    {
+      "order_code": "LYX-1004",
+      "category": "retraso_transito",
+      "severity": "media",
+      "status": "abierta",
+      "summary": "Demora en entrega por congestión vehicular en Los Olivos; unidad reprogramada."
+    },
+    {
+      "order_code": null,
+      "category": "recepcion_almacen",
+      "severity": "baja",
+      "status": "abierta",
+      "summary": "Discrepancia menor de conteo en lote de demostración de accesorios."
+    }
+  ]
+}

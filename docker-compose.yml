@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: lynx-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lynx_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lynx_demo_password}
+      POSTGRES_DB: ${POSTGRES_DB:-lynx_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - lynx_pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lynx_user} -d ${POSTGRES_DB:-lynx_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: ai-service/Dockerfile
+    container_name: lynx-ai-service
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lynx_user}:${POSTGRES_PASSWORD:-lynx_demo_password}@postgres:5432/${POSTGRES_DB:-lynx_db}
+      LLM_PROVIDER: ${LLM_PROVIDER:-demo}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.30}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
+      DATA_DIR: /app/data
+    ports:
+      - "${AI_SERVICE_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "python -m scripts.seed_and_index && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: lynx-api
+    environment:
+      API_PORT: 3001
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lynx_user}:${POSTGRES_PASSWORD:-lynx_demo_password}@postgres:5432/${POSTGRES_DB:-lynx_db}
+      AI_SERVICE_URL: http://ai-service:8000
+      MAX_MESSAGE_LENGTH: ${MAX_MESSAGE_LENGTH:-600}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-60}
+    ports:
+      - "${API_PORT:-3001}:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    container_name: lynx-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3001}
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      - api
+
+volumes:
+  lynx_pgdata:
