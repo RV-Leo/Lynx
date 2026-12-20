@@ -4,17 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
-  BarChart3,
-  BookOpen,
   FileText,
   LifeBuoy,
-  MessageSquare,
-  Package,
   Plus,
   Send,
   Sparkles,
 } from "lucide-react";
 import { DocumentModal } from "@/components/DocumentModal";
+import { DocumentsTab } from "@/components/DocumentsTab";
+import { HeaderNav, type ActiveTab } from "@/components/HeaderNav";
 import { LogisticsPanel } from "@/components/LogisticsPanel";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
@@ -36,8 +34,6 @@ import type {
   LogisticsSummary,
   SystemHealth,
 } from "@/lib/types";
-
-type ActiveTab = "chat" | "orders" | "logistics" | "docs";
 
 const EXAMPLE_QUESTIONS = [
   "¿Cuántos días tengo para cambiar una prenda o devolver un producto?",
@@ -219,76 +215,11 @@ export default function HomePage() {
       </div>
 
       {/* Barra superior estilo GitHub / Orca */}
-      <header className="sticky top-0 z-30 border-b border-borderSubtle bg-surface/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-borderSubtle bg-white p-0.5 shadow-sm">
-              <img
-                src="/lynx-logo.png"
-                alt="Isotipo de Lynx"
-                className="h-full w-full scale-110 object-contain"
-              />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold tracking-tight text-white">
-                  Lynx
-                </span>
-                <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-medium text-cyan-300">
-                  Demo Portafolio
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-400">
-                Asistente de Atención al Cliente y Logística
-              </p>
-            </div>
-          </div>
-
-          <nav className="flex items-center gap-1 rounded-lg border border-borderSubtle bg-canvas p-1">
-            <TabButton
-              active={activeTab === "chat"}
-              onClick={() => setActiveTab("chat")}
-              icon={<MessageSquare className="h-3.5 w-3.5" />}
-              label="Asistente"
-            />
-            <TabButton
-              active={activeTab === "orders"}
-              onClick={() => setActiveTab("orders")}
-              icon={<Package className="h-3.5 w-3.5" />}
-              label="Pedidos"
-            />
-            <TabButton
-              active={activeTab === "logistics"}
-              onClick={() => setActiveTab("logistics")}
-              icon={<BarChart3 className="h-3.5 w-3.5" />}
-              label="Logística"
-            />
-            <TabButton
-              active={activeTab === "docs"}
-              onClick={() => setActiveTab("docs")}
-              icon={<BookOpen className="h-3.5 w-3.5" />}
-              label="Documentos"
-            />
-          </nav>
-
-          <div className="hidden items-center gap-2 sm:flex">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                health.status === "ok"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-300"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  health.status === "ok" ? "bg-emerald-400" : "bg-amber-400"
-                }`}
-              />
-              {health.status === "ok" ? "Sistema operativo" : "Servicio limitado"}
-            </span>
-          </div>
-        </div>
-      </header>
+      <HeaderNav
+        activeTab={activeTab}
+        health={health}
+        onSelectTab={setActiveTab}
+      />
 
       {/* Contenido principal */}
       <main className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-5">
@@ -553,53 +484,17 @@ export default function HomePage() {
           )}
 
           {activeTab === "docs" && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-base font-semibold text-white">
-                  Documentos de Demostración
-                </h2>
-                <p className="text-xs text-zinc-400">
-                  Contenido ficticio indexado para consultas de políticas y procedimientos.
-                </p>
-              </div>
-              <label
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files?.[0]; if (file && !documentBusy) void handleUpload(file); }}
-                className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-cyan-500/40 bg-surface p-5 text-sm text-cyan-200 hover:bg-elevated"
-              >
-                {documentBusy ? "Indexando documento…" : "＋ Agregar archivo PDF: seleccionar o arrastrar aquí (máximo 10 MB)"}
-                <input className="sr-only" type="file" accept="application/pdf,.pdf" disabled={documentBusy}
-                  onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleUpload(file); event.currentTarget.value = ""; }} />
-              </label>
-              {documentMessage && <p role="status" className="text-xs text-zinc-300">{documentMessage}</p>}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {documents.map((doc) => (
-                  <div
-                    key={doc.slug}
-                    className="flex items-start gap-3 rounded-xl border border-borderSubtle bg-surface p-4 text-left"
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300">
-                      <FileText className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-medium text-white">
-                        {doc.title}
-                      </h3>
-                      <span className="mt-1 inline-block rounded bg-elevated px-2 py-0.5 text-[11px] text-zinc-400">
-                        {doc.category} · {doc.status} · {doc.page_count} pág.
-                      </span>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <button onClick={() => void handleOpenDocument(doc.slug)} className="text-xs text-cyan-300">Ver</button>
-                        {!doc.is_demo && <>
-                          <label className="cursor-pointer text-xs text-zinc-300">Reemplazar<input className="sr-only" type="file" accept="application/pdf,.pdf" onChange={(e) => { const f=e.target.files?.[0]; if(f) void handleUpload(f,doc.id); e.currentTarget.value=""; }} /></label>
-                          <button className="text-xs text-rose-300" onClick={async () => { if (window.confirm("¿Eliminar este documento?")) { await deleteDocument(doc.id); setDocuments(await fetchDocuments()); } }}>Eliminar</button>
-                        </>}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <DocumentsTab
+              documents={documents}
+              documentBusy={documentBusy}
+              documentMessage={documentMessage}
+              onUpload={handleUpload}
+              onOpenDocument={handleOpenDocument}
+              onDeleteDocument={async (id) => {
+                await deleteDocument(id);
+                setDocuments(await fetchDocuments());
+              }}
+            />
           )}
         </section>
       </main>
@@ -614,32 +509,5 @@ export default function HomePage() {
         }}
       />
     </div>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  icon,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition ${
-        active
-          ? "bg-elevated text-white shadow-sm"
-          : "text-zinc-400 hover:text-zinc-200"
-      }`}
-    >
-      {icon}
-      <span className="hidden xs:inline sm:inline">{label}</span>
-    </button>
   );
 }
