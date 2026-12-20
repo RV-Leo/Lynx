@@ -1,8 +1,8 @@
 from pathlib import Path
 import re
-from .embeddings import embed_text
-from .models import ChunkRecord, DocumentDetail
 
+from .embeddings import embed_text
+from .models import ChunkRecord, DocumentDetail, DocumentPage
 
 CATEGORY_BY_SLUG = {
     "01_cambios_devoluciones_garantias": "cambios_y_garantias",
@@ -11,9 +11,85 @@ CATEGORY_BY_SLUG = {
     "04_procedimiento_recepcion_despacho": "operaciones",
 }
 
+# Ventana objetivo dentro del rango pedido (500–800) con solapamiento de 90 tokens.
+TOKEN_TARGET = 650
+TOKEN_MAX = 800
+TOKEN_OVERLAP = 90
+
+
+def estimate_tokens(text: str) -> list[str]:
+    """Aproxima tokens con palabras separadas por espacio. Sirve sin un tokenizador externo."""
+    return re.findall(r"\S+", text.strip())
+
+
+def chunk_token_windows(
+    text: str,
+    target: int = TOKEN_TARGET,
+    overlap: int = TOKEN_OVERLAP,
+    maximum: int = TOKEN_MAX,
+) -> list[str]:
+    """Parte un texto en ventanas de `target` tokens (tope `maximum`) con solapamiento."""
+    tokens = estimate_tokens(text)
+    if not tokens:
+        return []
+    if len(tokens) <= maximum:
+        return [text.strip()]
+
+    windows: list[str] = []
+    start = 0
+    while start < len(tokens):
+        end = min(start + target, len(tokens))
+        if end - start > maximum:
+            end = start + maximum
+        windows.append(" ".join(tokens[start:end]))
+        if end >= len(tokens):
+            break
+        next_start = end - overlap
+        if next_start <= start:
+            next_start = end
+        start = next_start
+    return windows
+
+
+def chunks_from_pages(
+    *,
+    slug: str,
+    title: str,
+    category: str,
+    pages: list[DocumentPage],
+) -> list[ChunkRecord]:
+    """Indexa cada página y, si es larga, la divide con la ventana de tokens."""
+    chunks: list[ChunkRecord] = []
+    chunk_index = 0
+    for page in pages:
+        body = page.text.strip()
+        if not body:
+            continue
+        windows = chunk_token_windows(body)
+        total = len(windows)
+        for part_idx, window in enumerate(windows):
+            section = page.title or f"Página {page.page}"
+            if total > 1:
+                section = f"{section} ({part_idx + 1}/{total})"
+            searchable = f"{title}\n{section}\n{window}"
+            chunks.append(
+                ChunkRecord(
+                    document_slug=slug,
+                    document_title=title,
+                    section_title=section,
+                    chunk_index=chunk_index,
+                    page_number=page.page,
+                    content=window,
+                    embedding=embed_text(searchable),
+                    metadata={"category": category, "page": page.page},
+                )
+            )
+            chunk_index += 1
+    return chunks
+
 
 def parse_markdown_document(path: Path) -> tuple[DocumentDetail, list[ChunkRecord]]:
-    """Lee un documento Markdown y lo divide por secciones H2 (##) en fragmentos indexables."""
+    """Lee un Markdown de demostración. Cada sección H2 es una página del mismo pipeline."""
     raw = path.read_text(encoding="utf-8").strip()
     slug = path.stem
     lines = raw.splitlines()
@@ -25,47 +101,43 @@ def parse_markdown_document(path: Path) -> tuple[DocumentDetail, list[ChunkRecor
             break
 
     category = CATEGORY_BY_SLUG.get(slug, "general")
+    sections: list[tuple[str, list[str]]] = []
+    current_section = "Introducción"
+    current_lines: list[str] = []
+
+    def flush() -> None:
+        body = "\n".join(current_lines).strip()
+        if body and not body.startswith("> **Aviso de demostración:**"):
+            sections.append((current_section, current_lines[:]))
+
+    for line in lines:
+        if line.startswith("## "):
+            flush()
+            current_section = re.sub(r"^\d+\.\s*", "", line[3:].strip())
+            current_lines = []
+        elif not line.startswith("# "):
+            current_lines.append(line)
+    flush()
+
+    pages: list[DocumentPage] = []
+    for idx, (section_title, section_lines) in enumerate(sections, start=1):
+        pages.append(
+            DocumentPage(
+                page=idx,
+                title=section_title,
+                text="\n".join(section_lines).strip(),
+            )
+        )
+
     doc = DocumentDetail(
         slug=slug,
         title=title,
         category=category,
         is_demo=True,
         content=raw,
+        filename=path.name,
+        status="listo",
+        page_count=max(1, len(pages)),
+        pages=pages,
     )
-
-    sections: list[tuple[str, str]] = []
-    current_section = "Introducción"
-    current_lines: list[str] = []
-
-    for line in lines:
-        if line.startswith("## "):
-            if current_lines:
-                body = "\n".join(current_lines).strip()
-                if body and not body.startswith("> **Aviso de demostración:**"):
-                    sections.append((current_section, body))
-            current_section = re.sub(r"^\d+\.\s*", "", line[3:].strip())
-            current_lines = []
-        elif not line.startswith("# "):
-            current_lines.append(line)
-
-    if current_lines:
-        body = "\n".join(current_lines).strip()
-        if body:
-            sections.append((current_section, body))
-
-    chunks: list[ChunkRecord] = []
-    for idx, (section_title, body) in enumerate(sections):
-        searchable_text = f"{title}\n{section_title}\n{body}"
-        chunks.append(
-            ChunkRecord(
-                document_slug=slug,
-                document_title=title,
-                section_title=section_title,
-                chunk_index=idx,
-                content=body,
-                embedding=embed_text(searchable_text),
-                metadata={"category": category, "is_demo": True},
-            )
-        )
-
-    return doc, chunks
+    return doc, chunks_from_pages(slug=slug, title=title, category=category, pages=pages)

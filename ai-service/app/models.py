@@ -15,6 +15,8 @@ class SourceCitation(BaseModel):
     section_title: str
     score: float = Field(ge=0.0, le=1.0)
     excerpt: str
+    page_number: int = 1
+    chunk_id: Optional[int] = None
 
 
 class OrderItem(BaseModel):
@@ -100,19 +102,34 @@ class ChatResponse(BaseModel):
     metrics_data: Optional[LogisticsSummary] = None
 
 
-class DocumentSummary(BaseModel):
-    """Resumen de un documento de demostración."""
+class DocumentPage(BaseModel):
+    """Texto de una página, tratado siempre como dato y nunca como instrucción."""
 
+    page: int
+    title: str = ""
+    text: str = ""
+
+
+class DocumentSummary(BaseModel):
+    """Resumen de un documento de demostración o subido por un trabajador."""
+
+    id: int = 0
     slug: str
     title: str
     category: str
     is_demo: bool = True
+    status: Literal["indexando", "listo", "error"] = "listo"
+    page_count: int = 1
+    filename: str = ""
+    updated_at: Optional[datetime] = None
+    error_message: Optional[str] = None
 
 
 class DocumentDetail(DocumentSummary):
-    """Contenido completo de un documento de demostración."""
+    """Contenido completo de un documento, con texto por página."""
 
     content: str
+    pages: list[DocumentPage] = Field(default_factory=list)
 
 
 class HealthResponse(BaseModel):
@@ -134,4 +151,16 @@ class ChunkRecord(BaseModel):
     chunk_index: int
     content: str
     embedding: list[float]
+    page_number: int = 1
+    chunk_id: Optional[int] = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class QueryTrace(BaseModel):
+    """Registro de una consulta para auditoría de la demostración."""
+
+    question: str
+    chunk_ids: list[int] = Field(default_factory=list)
+    answer: str
+    model: str
+    latency_ms: int

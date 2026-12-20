@@ -1,5 +1,6 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
+import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import { z } from "zod";
 import { AiServiceError, type AiClient } from "./aiClient.js";
@@ -27,6 +28,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     max: config.rateLimitMax,
     timeWindow: "1 minute",
   });
+  app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 
   const chatBodySchema = z.object({
     message: z
@@ -178,7 +180,8 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   });
 
   app.get("/api/metrics", async (_request, reply) => {
-    const metrics = await aiClient.getMetrics();
+    // El panel es una consulta SQL directa; no depende de que el servicio LLM esté disponible.
+    const metrics = await store.getMetrics();
     return reply.send(metrics);
   });
 
@@ -205,6 +208,31 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
     }
 
     return reply.send(doc);
+  });
+
+  app.post("/api/documents", async (request, reply) => {
+    const file = await request.file();
+    if (!file || file.mimetype !== "application/pdf") {
+      return reply.status(400).send({ error: "validation_error", message: "Selecciona un archivo PDF." });
+    }
+    const bytes = await file.toBuffer();
+    return reply.status(201).send(await aiClient.uploadDocument(bytes, file.filename));
+  });
+
+  app.put("/api/documents/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const file = await request.file();
+    if (!/^\d+$/.test(id) || !file || file.mimetype !== "application/pdf") {
+      return reply.status(400).send({ error: "validation_error", message: "Selecciona un PDF y un documento válido." });
+    }
+    return reply.send(await aiClient.replaceDocument(Number(id), await file.toBuffer(), file.filename));
+  });
+
+  app.delete("/api/documents/:id", async (request, reply) => {
+    const { id } = request.params as { id: string };
+    if (!/^\d+$/.test(id)) return reply.status(400).send({ error: "validation_error", message: "Documento inválido." });
+    await aiClient.deleteDocument(Number(id));
+    return reply.status(204).send();
   });
 
   app.post("/api/escalations", async (request, reply) => {

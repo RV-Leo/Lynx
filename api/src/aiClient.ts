@@ -28,6 +28,9 @@ export interface AiClient {
   getMetrics(): Promise<LogisticsSummary>;
   listDocuments(): Promise<DocumentSummary[]>;
   getDocument(slug: string): Promise<DocumentDetail | null>;
+  uploadDocument(file: Buffer, filename: string): Promise<DocumentDetail>;
+  replaceDocument(id: number, file: Buffer, filename: string): Promise<DocumentDetail>;
+  deleteDocument(id: number): Promise<void>;
 }
 
 export class HttpAiClient implements AiClient {
@@ -41,10 +44,9 @@ export class HttpAiClient implements AiClient {
       const response = await fetch(`${this.baseUrl}${path}`, {
         ...init,
         signal: controller.signal,
-        headers: {
-          "Content-Type": "application/json",
-          ...(init?.headers ?? {}),
-        },
+        headers: init?.body instanceof FormData
+          ? { ...(init.headers ?? {}) }
+          : { "Content-Type": "application/json", ...(init?.headers ?? {}) },
       });
 
       if (response.status === 404) {
@@ -59,6 +61,7 @@ export class HttpAiClient implements AiClient {
         );
       }
 
+      if (response.status === 204) return undefined as T;
       return (await response.json()) as T;
     } catch (err) {
       if (err instanceof AiServiceError) {
@@ -116,5 +119,23 @@ export class HttpAiClient implements AiClient {
       }
       throw err;
     }
+  }
+
+  private upload(path: string, file: Buffer, filename: string, method: string): Promise<DocumentDetail> {
+    const form = new FormData();
+    form.append("file", new Blob([new Uint8Array(file)], { type: "application/pdf" }), filename);
+    return this.request<DocumentDetail>(path, { method, body: form, headers: {} });
+  }
+
+  uploadDocument(file: Buffer, filename: string): Promise<DocumentDetail> {
+    return this.upload("/v1/documents", file, filename, "POST");
+  }
+
+  replaceDocument(id: number, file: Buffer, filename: string): Promise<DocumentDetail> {
+    return this.upload(`/v1/documents/${id}`, file, filename, "PUT");
+  }
+
+  deleteDocument(id: number): Promise<void> {
+    return this.request<void>(`/v1/documents/${id}`, { method: "DELETE" });
   }
 }

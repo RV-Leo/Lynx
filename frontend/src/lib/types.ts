@@ -67,10 +67,15 @@ export interface ChatMessage {
 }
 
 export interface DocumentSummary {
+  id: number;
   slug: string;
   title: string;
   category: string;
   is_demo: boolean;
+  status: "indexando" | "listo" | "error";
+  page_count: number;
+  filename: string;
+  updated_at?: string | null;
 }
 
 export interface DocumentDetail extends DocumentSummary {

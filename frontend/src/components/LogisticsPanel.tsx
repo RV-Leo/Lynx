@@ -91,7 +91,7 @@ export function LogisticsPanel({
                 Tasa de entrega a tiempo ({m.metric_date})
               </span>
               <span className="font-mono font-semibold text-emerald-300">
-                {m.on_time_rate.toFixed(1)}%
+                {Number(m.on_time_rate).toFixed(1)}%
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">

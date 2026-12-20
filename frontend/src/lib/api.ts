@@ -14,9 +14,8 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: {
-        "Content-Type": "application/json",
-        ...(init?.headers ?? {}),
+      headers: init?.body instanceof FormData ? init.headers : {
+        "Content-Type": "application/json", ...(init?.headers ?? {}),
       },
     });
   } catch {
@@ -81,6 +80,17 @@ export async function fetchDocuments(): Promise<DocumentSummary[]> {
 
 export async function fetchDocumentDetail(slug: string): Promise<DocumentDetail> {
   return apiFetch<DocumentDetail>(`/api/documents/${encodeURIComponent(slug)}`);
+}
+
+export async function uploadDocument(file: File, replaceId?: number): Promise<DocumentDetail> {
+  const form = new FormData(); form.append("file", file);
+  return apiFetch<DocumentDetail>(replaceId ? `/api/documents/${replaceId}` : "/api/documents", {
+    method: replaceId ? "PUT" : "POST", body: form,
+  });
+}
+
+export async function deleteDocument(id: number): Promise<void> {
+  await apiFetch<void>(`/api/documents/${id}`, { method: "DELETE" });
 }
 
 export async function createEscalation(params: {

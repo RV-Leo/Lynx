@@ -17,8 +17,9 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-2.5-flash"
     ollama_base_url: str = "http://localhost:11434"
     rag_min_score: float = 0.30
-    rag_top_k: int = 4
+    rag_top_k: int = 5
     data_dir: str = str(Path(__file__).resolve().parents[2] / "data")
+    uploads_dir: str = str(Path(__file__).resolve().parents[2] / "uploads")
 
 
 settings = Settings()

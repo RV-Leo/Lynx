@@ -5,9 +5,37 @@ import pytest
 
 from app.config import settings
 from app.main import app, get_repository
+from app.chunker import chunk_token_windows
+from app.documents_pipeline import DocumentValidationError, validate_pdf
+from scripts.seed_and_index import _find_project_root
 from app.repository import DatabaseUnavailableError, InMemoryRepository
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+
+
+def test_chunk_windows_overlap_and_pdf_validation():
+    words = [f"t{i}" for i in range(1500)]
+    chunks = chunk_token_windows(" ".join(words), target=650, overlap=90, maximum=800)
+    assert [len(chunk.split()) for chunk in chunks] == [650, 650, 380]
+    assert chunks[0].split()[-90:] == chunks[1].split()[:90]
+    assert validate_pdf(b"%PDF-demo", "politica.pdf", "application/pdf") == "politica.pdf"
+    with pytest.raises(DocumentValidationError):
+        validate_pdf(b"no pdf", "politica.pdf", "application/pdf")
+    with pytest.raises(DocumentValidationError):
+        validate_pdf(b"%PDF-demo", "politica.exe", "application/pdf")
+
+
+def test_seed_script_finds_repository_root_in_docker_layout(tmp_path: Path):
+    app_root = tmp_path / "app"
+    scripts_dir = app_root / "scripts"
+    scripts_dir.mkdir(parents=True)
+    (app_root / "db" / "init").mkdir(parents=True)
+    (app_root / "db" / "init" / "001_schema.sql").write_text("-- schema", encoding="utf-8")
+    (app_root / "db" / "init" / "002_documents_rag.sql").write_text("-- migration", encoding="utf-8")
+    script = scripts_dir / "seed_and_index.py"
+    script.write_text("", encoding="utf-8")
+
+    assert _find_project_root(script) == app_root
 
 
 class BrokenDatabaseRepository(InMemoryRepository):

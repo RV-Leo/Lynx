@@ -26,6 +26,8 @@ import {
   fetchHealth,
   fetchLogisticsMetrics,
   sendChatMessage,
+  uploadDocument,
+  deleteDocument,
 } from "@/lib/api";
 import type {
   ChatMessage,
@@ -64,6 +66,8 @@ export default function HomePage() {
   const [metricsError, setMetricsError] = useState<string | null>(null);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const [documentMessage, setDocumentMessage] = useState<string | null>(null);
   const [modalDoc, setModalDoc] = useState<DocumentDetail | null>(null);
   const [modalSection, setModalSection] = useState<string | undefined>(undefined);
   const [modalLoading, setModalLoading] = useState(false);
@@ -155,6 +159,23 @@ export default function HomePage() {
     }
   }
 
+  async function handleUpload(file: File, replaceId?: number) {
+    if (!file.name.toLowerCase().endsWith(".pdf") || (file.type && file.type !== "application/pdf")) {
+      setDocumentMessage("Solo se aceptan archivos PDF.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setDocumentMessage("El PDF supera el máximo permitido de 10 MB.");
+      return;
+    }
+    setDocumentBusy(true); setDocumentMessage("Indexando PDF…");
+    try {
+      await uploadDocument(file, replaceId);
+      setDocuments(await fetchDocuments()); setDocumentMessage("Documento indexado y listo para consulta.");
+    } catch (error) { setDocumentMessage(error instanceof Error ? error.message : "No se pudo indexar el PDF."); }
+    finally { setDocumentBusy(false); }
+  }
+
   async function handleEscalate(msg: ChatMessage) {
     if (escalatingId) return;
     setEscalatingId(msg.id);
@@ -201,11 +222,11 @@ export default function HomePage() {
       <header className="sticky top-0 z-30 border-b border-borderSubtle bg-surface/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg border border-borderSubtle bg-white p-1 shadow-sm">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-borderSubtle bg-white p-0.5 shadow-sm">
               <img
                 src="/lynx-logo.png"
                 alt="Isotipo de Lynx"
-                className="h-full w-full object-contain"
+                className="h-full w-full scale-110 object-contain"
               />
             </div>
             <div>
@@ -318,7 +339,7 @@ export default function HomePage() {
                 <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
                   <span className="text-zinc-400">A tiempo</span>
                   <div className="mt-0.5 font-mono text-base font-bold text-emerald-300">
-                    {metrics.latest_metric.on_time_rate.toFixed(1)}%
+                    {Number(metrics.latest_metric.on_time_rate).toFixed(1)}%
                   </div>
                 </div>
               </div>
@@ -334,11 +355,11 @@ export default function HomePage() {
               <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
                 {messages.length === 0 ? (
                   <div className="mx-auto flex max-w-2xl flex-col items-center py-6 text-center">
-                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-borderSubtle bg-white p-2 shadow-lg">
+                    <div className="mb-4 flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-borderSubtle bg-white p-1 shadow-lg">
                       <img
                         src="/lynx-logo.png"
                         alt="Lynx"
-                        className="h-full w-full object-contain"
+                        className="h-full w-full scale-110 object-contain"
                       />
                     </div>
                     <h1 className="text-xl font-semibold tracking-tight text-white">
@@ -541,25 +562,41 @@ export default function HomePage() {
                   Contenido ficticio indexado para consultas de políticas y procedimientos.
                 </p>
               </div>
+              <label
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files?.[0]; if (file && !documentBusy) void handleUpload(file); }}
+                className="flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-cyan-500/40 bg-surface p-5 text-sm text-cyan-200 hover:bg-elevated"
+              >
+                {documentBusy ? "Indexando documento…" : "＋ Agregar archivo PDF: seleccionar o arrastrar aquí (máximo 10 MB)"}
+                <input className="sr-only" type="file" accept="application/pdf,.pdf" disabled={documentBusy}
+                  onChange={(event) => { const file = event.target.files?.[0]; if (file) void handleUpload(file); event.currentTarget.value = ""; }} />
+              </label>
+              {documentMessage && <p role="status" className="text-xs text-zinc-300">{documentMessage}</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 {documents.map((doc) => (
-                  <button
+                  <div
                     key={doc.slug}
-                    onClick={() => void handleOpenDocument(doc.slug)}
-                    className="flex items-start gap-3 rounded-xl border border-borderSubtle bg-surface p-4 text-left transition hover:border-cyan-500/40 hover:bg-elevated"
+                    className="flex items-start gap-3 rounded-xl border border-borderSubtle bg-surface p-4 text-left"
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300">
                       <FileText className="h-4 w-4" />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-sm font-medium text-white">
                         {doc.title}
                       </h3>
                       <span className="mt-1 inline-block rounded bg-elevated px-2 py-0.5 text-[11px] text-zinc-400">
-                        {doc.category}
+                        {doc.category} · {doc.status} · {doc.page_count} pág.
                       </span>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button onClick={() => void handleOpenDocument(doc.slug)} className="text-xs text-cyan-300">Ver</button>
+                        {!doc.is_demo && <>
+                          <label className="cursor-pointer text-xs text-zinc-300">Reemplazar<input className="sr-only" type="file" accept="application/pdf,.pdf" onChange={(e) => { const f=e.target.files?.[0]; if(f) void handleUpload(f,doc.id); e.currentTarget.value=""; }} /></label>
+                          <button className="text-xs text-rose-300" onClick={async () => { if (window.confirm("¿Eliminar este documento?")) { await deleteDocument(doc.id); setDocuments(await fetchDocuments()); } }}>Eliminar</button>
+                        </>}
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>

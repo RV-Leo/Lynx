@@ -23,6 +23,10 @@ class InMemoryStore implements ConversationStore {
     return true;
   }
 
+  async getMetrics(): Promise<LogisticsSummary> {
+    return createMockAiClient().getMetrics();
+  }
+
   async ensureConversation(sessionId: string): Promise<number> {
     const existing = this.sessions.get(sessionId);
     if (existing) return existing;
@@ -215,6 +219,19 @@ describe("Lynx API (Fastify)", () => {
     });
     expect(res.statusCode).toBe(503);
     expect(res.json().error).toBe("ai_service_unavailable");
+  });
+
+  it("mantiene los indicadores logísticos disponibles aunque falle el servicio de IA", async () => {
+    const app = buildApp({
+      config: loadConfig(),
+      store: new InMemoryStore(),
+      aiClient: createMockAiClient({
+        async getMetrics() { throw new AiServiceError("Servicio IA fuera de línea", 503); },
+      }),
+    });
+    const res = await app.inject({ method: "GET", url: "/api/metrics" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().latest_metric.pending_orders).toBe(18);
   });
 
   it("devuelve 503 cuando la base de datos no está disponible", async () => {

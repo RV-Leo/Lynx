@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import type { IntentType, SourceCitation, StoredMessage } from "./types.js";
+import type { IntentType, LogisticsSummary, SourceCitation, StoredMessage } from "./types.js";
 
 export class DatabaseError extends Error {
   constructor(message: string) {
@@ -10,6 +10,7 @@ export class DatabaseError extends Error {
 
 export interface ConversationStore {
   checkConnection(): Promise<boolean>;
+  getMetrics(): Promise<LogisticsSummary>;
   ensureConversation(sessionId: string): Promise<number>;
   getMessages(sessionId: string, limit?: number): Promise<StoredMessage[]>;
   saveMessage(params: {
@@ -40,6 +41,37 @@ export class PostgresConversationStore implements ConversationStore {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async getMetrics(): Promise<LogisticsSummary> {
+    try {
+      const [metricResult, incidentResult] = await Promise.all([
+        this.pool.query(`
+          SELECT metric_date, pending_orders, in_transit_orders, delayed_orders,
+                 delivered_today, open_incidents, on_time_rate, notes
+          FROM logistics_metrics ORDER BY metric_date DESC LIMIT 1
+        `),
+        this.pool.query(`
+          SELECT id, order_code, category, severity, status, summary, reported_at
+          FROM logistics_incidents ORDER BY reported_at DESC, id DESC LIMIT 5
+        `),
+      ]);
+      const latest = metricResult.rows[0];
+      return {
+        latest_metric: latest ? {
+          ...latest,
+          pending_orders: Number(latest.pending_orders),
+          in_transit_orders: Number(latest.in_transit_orders),
+          delayed_orders: Number(latest.delayed_orders),
+          delivered_today: Number(latest.delivered_today),
+          open_incidents: Number(latest.open_incidents),
+          on_time_rate: Number(latest.on_time_rate),
+        } : null,
+        recent_incidents: incidentResult.rows,
+      };
+    } catch (err) {
+      throw new DatabaseError(`No se pudieron consultar los indicadores logísticos: ${(err as Error).message}`);
     }
   }
 
