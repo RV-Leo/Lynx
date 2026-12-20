@@ -29,13 +29,22 @@ services:
       LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.30}
-      RAG_TOP_K: ${RAG_TOP_K:-4}
+      RAG_TOP_K: ${RAG_TOP_K:-5}
       DATA_DIR: /app/data
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - lynx_uploads:/app/uploads
     ports:
       - "${AI_SERVICE_PORT:-8000}:8000"
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     command: >
       sh -c "python -m scripts.seed_and_index && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
@@ -57,7 +66,7 @@ services:
       postgres:
         condition: service_healthy
       ai-service:
-        condition: service_started
+        condition: service_healthy
 
   frontend:
     build:
@@ -75,3 +84,4 @@ services:
 
 volumes:
   lynx_pgdata:
+  lynx_uploads:
