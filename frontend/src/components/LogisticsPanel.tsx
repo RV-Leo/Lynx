@@ -1,13 +1,9 @@
 "use client";
 
-import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Truck,
-} from "lucide-react";
-import type { LogisticsSummary } from "@/lib/types";
+import { useState } from "react";
+import { Activity, AlertTriangle, CheckCircle2, Clock, Truck } from "lucide-react";
+import { updateIncidentStatus } from "@/lib/api";
+import type { LogisticsIncidentRecord, LogisticsSummary } from "@/lib/types";
 
 interface LogisticsPanelProps {
   summary: LogisticsSummary | null;
@@ -22,17 +18,43 @@ export function LogisticsPanel({
   error,
   onRefresh,
 }: LogisticsPanelProps) {
+  const [severityFilter, setSeverityFilter] = useState("todas");
+  const [statusFilter, setStatusFilter] = useState("todas");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const m = summary?.latest_metric;
+  const incidents = (summary?.recent_incidents ?? []).filter((inc) => {
+    if (severityFilter !== "todas" && inc.severity !== severityFilter) return false;
+    if (statusFilter !== "todas" && inc.status !== statusFilter) return false;
+    return true;
+  });
+
+  async function handleStatusChange(
+    inc: LogisticsIncidentRecord,
+    nextStatus: "abierta" | "en_revision" | "resuelta"
+  ) {
+    setBusyId(String(inc.id));
+    setActionError(null);
+    try {
+      await updateIncidentStatus(inc.id, nextStatus);
+      onRefresh();
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-white">
-            Indicadores Logísticos de Demostración
+            Panel de Logística e Incidencias
           </h2>
           <p className="text-xs text-zinc-400">
-            Métricas simuladas de despacho, entregas e incidencias operativas.
+            Indicadores calculados dinámicamente desde pedidos e incidencias del negocio.
           </p>
         </div>
         <button
@@ -44,45 +66,20 @@ export function LogisticsPanel({
         </button>
       </div>
 
-      {error && (
+      {(error || actionError) && (
         <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200">
-          {error}
+          {error ?? actionError}
         </div>
       )}
 
       {m && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <KpiCard
-              icon={<Clock className="h-4 w-4 text-sky-400" />}
-              label="Pendientes"
-              value={m.pending_orders}
-              accent="text-sky-300"
-            />
-            <KpiCard
-              icon={<Truck className="h-4 w-4 text-cyan-400" />}
-              label="En ruta"
-              value={m.in_transit_orders}
-              accent="text-cyan-300"
-            />
-            <KpiCard
-              icon={<AlertTriangle className="h-4 w-4 text-amber-400" />}
-              label="Con retraso"
-              value={m.delayed_orders}
-              accent="text-amber-300"
-            />
-            <KpiCard
-              icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
-              label="Entregados hoy"
-              value={m.delivered_today}
-              accent="text-emerald-300"
-            />
-            <KpiCard
-              icon={<Activity className="h-4 w-4 text-rose-400" />}
-              label="Incidencias"
-              value={m.open_incidents}
-              accent="text-rose-300"
-            />
+            <KpiCard icon={<Clock className="h-4 w-4 text-sky-400" />} label="Pendientes" value={m.pending_orders} accent="text-sky-300" />
+            <KpiCard icon={<Truck className="h-4 w-4 text-cyan-400" />} label="En ruta" value={m.in_transit_orders} accent="text-cyan-300" />
+            <KpiCard icon={<AlertTriangle className="h-4 w-4 text-amber-400" />} label="Con retraso" value={m.delayed_orders} accent="text-amber-300" />
+            <KpiCard icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />} label="Entregados" value={m.delivered_today} accent="text-emerald-300" />
+            <KpiCard icon={<Activity className="h-4 w-4 text-rose-400" />} label="Incidencias" value={m.open_incidents} accent="text-rose-300" />
           </div>
 
           <div className="rounded-xl border border-borderSubtle bg-surface p-4">
@@ -105,51 +102,81 @@ export function LogisticsPanel({
         </>
       )}
 
-      {summary?.recent_incidents && summary.recent_incidents.length > 0 && (
-        <div className="rounded-xl border border-borderSubtle bg-surface">
-          <div className="border-b border-borderSubtle px-4 py-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-              Incidencias Recientes (Demo)
-            </h3>
-          </div>
-          <div className="divide-y divide-borderSubtle">
-            {summary.recent_incidents.map((inc) => (
-              <div
-                key={inc.id}
-                className="flex flex-col gap-1.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <SeverityPill severity={inc.severity} />
-                    <span className="font-mono text-xs text-zinc-300">
-                      {inc.order_code ?? "ALMACÉN"}
-                    </span>
-                    <span className="rounded bg-elevated px-1.5 py-0.5 text-[11px] text-zinc-400">
-                      {inc.status}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-300">{inc.summary}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* Filtros de incidencias */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+          Incidencias ({incidents.length})
+        </h3>
+        <div className="flex gap-2">
+          <select
+            value={severityFilter}
+            onChange={(e) => setSeverityFilter(e.target.value)}
+            className="rounded-lg border border-borderSubtle bg-elevated px-2.5 py-1.5 text-xs text-zinc-200"
+          >
+            <option value="todas">Todas las severidades</option>
+            <option value="alta">Alta</option>
+            <option value="media">Media</option>
+            <option value="baja">Baja</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-borderSubtle bg-elevated px-2.5 py-1.5 text-xs text-zinc-200"
+          >
+            <option value="todas">Todos los estados</option>
+            <option value="abierta">Abierta</option>
+            <option value="en_revision">En revisión</option>
+            <option value="resuelta">Resuelta</option>
+          </select>
         </div>
-      )}
+      </div>
+
+      {/* Cards de incidencias */}
+      <div className="grid gap-3 md:grid-cols-2">
+        {incidents.map((inc) => (
+          <div key={String(inc.id)} className="rounded-xl border border-borderSubtle bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <SeverityPill severity={inc.severity} />
+                <span className="font-mono text-xs font-semibold text-white">
+                  {inc.order_code ?? "ALMACÉN"}
+                </span>
+                <span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] text-zinc-400">
+                  {inc.category}
+                </span>
+              </div>
+              <select
+                disabled={busyId === String(inc.id)}
+                value={inc.status}
+                onChange={(e) =>
+                  void handleStatusChange(inc, e.target.value as "abierta" | "en_revision" | "resuelta")
+                }
+                className="rounded-md border border-borderSubtle bg-elevated px-2 py-1 text-[11px] text-zinc-200"
+              >
+                <option value="abierta">Abierta</option>
+                <option value="en_revision">En revisión</option>
+                <option value="resuelta">Resuelta</option>
+              </select>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-200">{inc.summary}</p>
+            {inc.suggested_action && (
+              <p className="mt-2 rounded-lg border border-cyan-500/20 bg-cyan-500/5 px-2.5 py-1.5 text-[11px] text-cyan-200">
+                <strong>Acción sugerida:</strong> {inc.suggested_action}
+              </p>
+            )}
+            {inc.reported_at && (
+              <p className="mt-2 text-[10px] text-zinc-500">
+                Reportada: {new Date(inc.reported_at).toLocaleString("es-PE")}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function KpiCard({
-  icon,
-  label,
-  value,
-  accent,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  accent: string;
-}) {
+function KpiCard({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: number; accent: string }) {
   return (
     <div className="rounded-xl border border-borderSubtle bg-surface p-3.5">
       <div className="flex items-center justify-between">
@@ -168,11 +195,7 @@ function SeverityPill({ severity }: { severity: string }) {
     baja: "border-sky-500/30 bg-sky-500/10 text-sky-300",
   };
   return (
-    <span
-      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
-        styles[severity] ?? "border-zinc-700 bg-zinc-800 text-zinc-300"
-      }`}
-    >
+    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${styles[severity] ?? "border-zinc-700 bg-zinc-800 text-zinc-300"}`}>
       {severity}
     </span>
   );

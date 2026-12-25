@@ -4,44 +4,55 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  Check,
   FileText,
   LifeBuoy,
   Plus,
   Send,
   Sparkles,
+  Wrench,
+  X,
 } from "lucide-react";
+import { ClaimsTab } from "@/components/ClaimsTab";
+import { ConversationsTab } from "@/components/ConversationsTab";
 import { DocumentModal } from "@/components/DocumentModal";
 import { DocumentsTab } from "@/components/DocumentsTab";
 import { HeaderNav, type ActiveTab } from "@/components/HeaderNav";
 import { LogisticsPanel } from "@/components/LogisticsPanel";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { OrderStatusBadge } from "@/components/OrderStatusBadge";
+import { OrdersTab } from "@/components/OrdersTab";
 import { OrderTrackerCard } from "@/components/OrderTrackerCard";
+import { SettingsTab } from "@/components/SettingsTab";
 import {
+  archiveDocument,
   createEscalation,
+  deleteDocument,
   fetchDocumentDetail,
   fetchDocuments,
   fetchHealth,
   fetchLogisticsMetrics,
   sendChatMessage,
+  setDemoRole,
   uploadDocument,
-  deleteDocument,
 } from "@/lib/api";
 import type {
   ChatMessage,
   DocumentDetail,
   DocumentSummary,
   LogisticsSummary,
+  PendingActionConfirmation,
   SystemHealth,
+  UserRole,
 } from "@/lib/types";
 
 const EXAMPLE_QUESTIONS = [
-  "¿Cuántos días tengo para cambiar una prenda o devolver un producto?",
-  "¿En qué horario hacen las entregas a domicilio?",
-  "Mi pedido llegó golpeado y roto, ¿qué debo hacer y qué fotos necesito?",
+  "¿Cuál es el plazo de devolución para audífonos y electrodomésticos?",
+  "¿En qué distritos entregan y cuánto cuesta el envío?",
+  "Mi licuadora llegó golpeada, ¿qué evidencia necesito para reportar?",
   "¿Cuál es el estado de mi pedido LYX-1001?",
-  "¿Cuántos pedidos pendientes, retrasos e incidencias hay hoy?",
-  "¿Aceptan pagos con criptomonedas o millas de aerolíneas?",
+  "Quiero crear un reclamo para el pedido LYX-1005 porque llegó roto",
+  "¿Aceptan pagos con criptomonedas o envíos internacionales?",
 ];
 
 function createSessionId(): string {
@@ -50,13 +61,14 @@ function createSessionId(): string {
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
+  const [userRole, setUserRole] = useState<UserRole>("admin");
   const [sessionId, setSessionId] = useState<string>("lynx-sesion-demo");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
 
-  const [health, setHealth] = useState<SystemHealth>({ status: "ok" });
+  const [health, setHealth] = useState<SystemHealth>({ status: "ok", mode: "demo" });
   const [metrics, setMetrics] = useState<LogisticsSummary | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(false);
   const [metricsError, setMetricsError] = useState<string | null>(null);
@@ -70,6 +82,11 @@ export default function HomePage() {
 
   const [escalatingId, setEscalatingId] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  const handleChangeRole = (nextRole: UserRole) => {
+    setUserRole(nextRole);
+    setDemoRole(nextRole);
+  };
 
   const loadMetrics = useCallback(async () => {
     setMetricsLoading(true);
@@ -97,7 +114,7 @@ export default function HomePage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
 
-  async function handleSend(textOverride?: string) {
+  async function handleSend(textOverride?: string, confirmAction?: PendingActionConfirmation) {
     const text = (textOverride ?? input).trim();
     if (!text || sending) return;
 
@@ -108,30 +125,28 @@ export default function HomePage() {
       id: `u-${Date.now()}`,
       role: "user",
       content: text,
-      timestamp: new Date().toLocaleTimeString("es-PE", {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
+      timestamp: new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }),
     };
     setMessages((prev) => [...prev, userMsg]);
     setSending(true);
 
     try {
-      const res = await sendChatMessage(text, sessionId);
+      const res = await sendChatMessage(text, sessionId, confirmAction);
       const botMsg: ChatMessage = {
         id: `a-${Date.now()}`,
         role: "assistant",
         content: res.answer,
         intent: res.intent,
         sources: res.sources,
+        toolExecutions: res.tool_executions,
+        pendingConfirmation: res.pending_confirmation,
         escalated: res.escalated,
         escalationReason: res.escalation_reason,
         orderData: res.order_data,
         metricsData: res.metrics_data,
-        timestamp: new Date().toLocaleTimeString("es-PE", {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        model: res.model,
+        latencyMs: res.latency_ms,
+        timestamp: new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }),
       };
       setMessages((prev) => [...prev, botMsg]);
     } catch (err) {
@@ -139,6 +154,25 @@ export default function HomePage() {
     } finally {
       setSending(false);
     }
+  }
+
+  async function handleConfirmPending(msgId: string, action: PendingActionConfirmation) {
+    setMessages((prev) =>
+      prev.map((m) => (m.id === msgId ? { ...m, confirmationHandled: true } : m))
+    );
+    await handleSend("Confirmo ejecutar la acción solicitada.", action);
+  }
+
+  function handleCancelPending(msgId: string) {
+    setMessages((prev) => [
+      ...prev.map((m) => (m.id === msgId ? { ...m, confirmationHandled: true } : m)),
+      {
+        id: `cancel-${Date.now()}`,
+        role: "assistant",
+        content: "Acción cancelada. No se modificó ningún registro.",
+        timestamp: new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }),
+      },
+    ]);
   }
 
   async function handleOpenDocument(slug: string, sectionTitle?: string) {
@@ -155,7 +189,10 @@ export default function HomePage() {
     }
   }
 
-  async function handleUpload(file: File, replaceId?: number) {
+  async function handleUpload(
+    file: File,
+    options?: { replaceId?: string | number; effectiveDate?: string }
+  ) {
     if (!file.name.toLowerCase().endsWith(".pdf") || (file.type && file.type !== "application/pdf")) {
       setDocumentMessage("Solo se aceptan archivos PDF.");
       return;
@@ -164,12 +201,30 @@ export default function HomePage() {
       setDocumentMessage("El PDF supera el máximo permitido de 10 MB.");
       return;
     }
-    setDocumentBusy(true); setDocumentMessage("Indexando PDF…");
+    setDocumentBusy(true);
+    setDocumentMessage("Indexando PDF por página…");
     try {
-      await uploadDocument(file, replaceId);
-      setDocuments(await fetchDocuments()); setDocumentMessage("Documento indexado y listo para consulta.");
-    } catch (error) { setDocumentMessage(error instanceof Error ? error.message : "No se pudo indexar el PDF."); }
-    finally { setDocumentBusy(false); }
+      await uploadDocument(file, options);
+      setDocuments(await fetchDocuments());
+      setDocumentMessage("Documento indexado. La versión vigente ya está activa para el asistente.");
+    } catch (error) {
+      setDocumentMessage(error instanceof Error ? error.message : "No se pudo indexar el PDF.");
+    } finally {
+      setDocumentBusy(false);
+    }
+  }
+
+  async function handleArchive(id: string | number, archived: boolean) {
+    setDocumentBusy(true);
+    try {
+      await archiveDocument(id, archived);
+      setDocuments(await fetchDocuments());
+      setDocumentMessage(archived ? "Documento archivado (ya no se usa en RAG)." : "Documento reactivado.");
+    } catch (error) {
+      setDocumentMessage(error instanceof Error ? error.message : "No se pudo cambiar el estado.");
+    } finally {
+      setDocumentBusy(false);
+    }
   }
 
   async function handleEscalate(msg: ChatMessage) {
@@ -186,11 +241,8 @@ export default function HomePage() {
         {
           id: `esc-${Date.now()}`,
           role: "assistant",
-          content: `Escalamiento registrado con código **${res.ticketCode}**. ${res.message}`,
-          timestamp: new Date().toLocaleTimeString("es-PE", {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
+          content: `Ticket creado con código **${res.ticketCode}**. ${res.message}`,
+          timestamp: new Date().toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" }),
         },
       ]);
     } catch (err) {
@@ -200,109 +252,93 @@ export default function HomePage() {
     }
   }
 
-  function handleNewConversation() {
-    setMessages([]);
-    setChatError(null);
-    setSessionId(createSessionId());
-    setActiveTab("chat");
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
-      {/* Aviso permanente de demostración */}
       <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1.5 text-center text-xs font-medium text-amber-200">
-        Demostración con información y pedidos ficticios; no es un canal oficial de atención
+        Demostración — Brava Tech &amp; Hogar es ficticio. {health.mode === "demo" ? "LLM en modo respaldo determinista (sin clave externa)." : `LLM activo: ${health.llmModel}.`}
       </div>
 
-      {/* Barra superior estilo GitHub / Orca */}
       <HeaderNav
         activeTab={activeTab}
         health={health}
+        userRole={userRole}
+        onChangeRole={handleChangeRole}
         onSelectTab={setActiveTab}
       />
 
-      {/* Contenido principal */}
       <main className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-5">
-        {/* Rail lateral en desktop */}
-        <aside className="hidden w-80 shrink-0 flex-col gap-4 lg:flex">
-          <button
-            onClick={handleNewConversation}
-            className="flex items-center justify-center gap-2 rounded-xl border border-borderSubtle bg-elevated px-4 py-2.5 text-xs font-semibold text-white transition hover:border-cyan-500/40 hover:bg-surface"
-          >
-            <Plus className="h-4 w-4 text-cyan-400" />
-            Nueva conversación
-          </button>
+        {activeTab === "chat" && (
+          <aside className="hidden w-76 shrink-0 flex-col gap-4 lg:flex xl:w-80">
+            <button
+              onClick={() => {
+                setMessages([]);
+                setChatError(null);
+                setSessionId(createSessionId());
+              }}
+              className="flex items-center justify-center gap-2 rounded-xl border border-borderSubtle bg-elevated px-4 py-2.5 text-xs font-semibold text-white transition hover:border-cyan-500/40 hover:bg-surface"
+            >
+              <Plus className="h-4 w-4 text-cyan-400" />
+              Nueva conversación
+            </button>
 
-          <OrderTrackerCard compact />
+            <OrderTrackerCard compact />
 
-          {metrics?.latest_metric && (
-            <div className="rounded-xl border border-borderSubtle bg-surface p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                  Pulso Logístico
-                </span>
-                <button
-                  onClick={() => setActiveTab("logistics")}
-                  className="text-[11px] text-cyan-300 hover:underline"
-                >
-                  Ver panel
-                </button>
+            {metrics?.latest_metric && (
+              <div className="rounded-xl border border-borderSubtle bg-surface p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                    Pulso Logístico
+                  </span>
+                  <button
+                    onClick={() => setActiveTab("logistics")}
+                    className="text-[11px] text-cyan-300 hover:underline"
+                  >
+                    Ver panel
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
+                    <span className="text-zinc-400">Pendientes</span>
+                    <div className="mt-0.5 font-mono text-base font-bold text-sky-300">{metrics.latest_metric.pending_orders}</div>
+                  </div>
+                  <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
+                    <span className="text-zinc-400">Retraso</span>
+                    <div className="mt-0.5 font-mono text-base font-bold text-amber-300">{metrics.latest_metric.delayed_orders}</div>
+                  </div>
+                  <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
+                    <span className="text-zinc-400">En ruta</span>
+                    <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">{metrics.latest_metric.in_transit_orders}</div>
+                  </div>
+                  <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
+                    <span className="text-zinc-400">A tiempo</span>
+                    <div className="mt-0.5 font-mono text-base font-bold text-emerald-300">
+                      {Number(metrics.latest_metric.on_time_rate).toFixed(1)}%
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
-                  <span className="text-zinc-400">Pendientes</span>
-                  <div className="mt-0.5 font-mono text-base font-bold text-sky-300">
-                    {metrics.latest_metric.pending_orders}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
-                  <span className="text-zinc-400">Con retraso</span>
-                  <div className="mt-0.5 font-mono text-base font-bold text-amber-300">
-                    {metrics.latest_metric.delayed_orders}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
-                  <span className="text-zinc-400">En ruta</span>
-                  <div className="mt-0.5 font-mono text-base font-bold text-cyan-300">
-                    {metrics.latest_metric.in_transit_orders}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-borderSubtle bg-elevated p-2.5">
-                  <span className="text-zinc-400">A tiempo</span>
-                  <div className="mt-0.5 font-mono text-base font-bold text-emerald-300">
-                    {Number(metrics.latest_metric.on_time_rate).toFixed(1)}%
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </aside>
+            )}
+          </aside>
+        )}
 
-        {/* Área principal según pestaña */}
         <section className="flex min-w-0 flex-1 flex-col">
           {activeTab === "chat" && (
             <div className="flex h-[calc(100vh-11.5rem)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-borderSubtle bg-surface">
-              {/* Historial de mensajes */}
               <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
                 {messages.length === 0 ? (
                   <div className="mx-auto flex max-w-2xl flex-col items-center py-6 text-center">
-                    <div className="mb-4 flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-borderSubtle bg-white p-1 shadow-lg">
-                      <img
-                        src="/lynx-logo.png"
-                        alt="Lynx"
-                        className="h-full w-full scale-110 object-contain"
-                      />
+                    <div className="mb-4 flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-borderSubtle bg-white p-1 shadow-lg">
+                      <img src="/lynx-logo.png" alt="Lynx" className="h-full w-full scale-110 object-contain" />
                     </div>
                     <h1 className="text-xl font-semibold tracking-tight text-white">
-                      ¿En qué te ayudo hoy?
+                      Consola del Asistente — Brava Tech &amp; Hogar
                     </h1>
                     <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-zinc-400">
-                      Consulta políticas de cambios, devoluciones y entregas con fuentes
-                      verificables, rastrea pedidos ficticios (
+                      Prueba RAG con citas por página, consulta de pedidos (
                       <code className="rounded bg-elevated px-1 py-0.5 font-mono text-[11px] text-cyan-300">
-                        LYX-XXXX
+                        LYX-1001
                       </code>
-                      ) o revisa indicadores logísticos.
+                      ), creación de reclamos con confirmación y derivación a humanos.
                     </p>
 
                     <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
@@ -314,19 +350,14 @@ export default function HomePage() {
                           className="group flex items-start justify-between gap-2 rounded-xl border border-borderSubtle bg-elevated p-3 text-left text-xs text-zinc-300 transition hover:border-cyan-500/40 hover:text-white"
                         >
                           <span className="leading-relaxed">{q}</span>
-                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500 transition group-hover:text-cyan-300" />
+                          <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500 group-hover:text-cyan-300" />
                         </button>
                       ))}
                     </div>
                   </div>
                 ) : (
                   messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex flex-col ${
-                        msg.role === "user" ? "items-end" : "items-start"
-                      }`}
-                    >
+                    <div key={msg.id} className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}>
                       <div
                         className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[82%] ${
                           msg.role === "user"
@@ -340,23 +371,53 @@ export default function HomePage() {
                           <div className="whitespace-pre-wrap">{msg.content}</div>
                         )}
 
-                        {/* Tarjeta de pedido si aplica */}
                         {msg.orderData && (
                           <div className="mt-3 rounded-xl border border-borderSubtle bg-surface p-3 text-xs">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono font-semibold text-white">
-                                {msg.orderData.code}
-                              </span>
+                              <span className="font-mono font-semibold text-white">{msg.orderData.code}</span>
                               <OrderStatusBadge status={msg.orderData.status} />
                             </div>
                             <p className="mt-1.5 text-zinc-400">
-                              Distrito: {msg.orderData.district} · Est.:{" "}
-                              {msg.orderData.estimated_delivery ?? "Por confirmar"}
+                              Distrito: {msg.orderData.district} · Total: S/ {msg.orderData.total_pen.toFixed(2)}
                             </p>
                           </div>
                         )}
 
-                        {/* Fuentes documentales clicables */}
+                        {msg.toolExecutions && msg.toolExecutions.length > 0 && (
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            {msg.toolExecutions.map((t, i) => (
+                              <span
+                                key={`${t.tool_name}-${i}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] text-indigo-200"
+                              >
+                                <Wrench className="h-2.5 w-2.5" />
+                                {t.tool_name} ({t.status})
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {msg.pendingConfirmation && !msg.confirmationHandled && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => void handleConfirmPending(msg.id, msg.pendingConfirmation!)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-cyan-400"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              Confirmar y ejecutar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCancelPending(msg.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-borderSubtle bg-surface px-3 py-1.5 text-zinc-300 hover:text-white"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              Cancelar
+                            </button>
+                          </div>
+                        )}
+
                         {msg.sources && msg.sources.length > 0 && (
                           <div className="mt-3 border-t border-borderSubtle pt-2.5">
                             <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
@@ -368,54 +429,38 @@ export default function HomePage() {
                                 <button
                                   key={`${src.document_slug}-${idx}`}
                                   type="button"
-                                  onClick={() =>
-                                    void handleOpenDocument(
-                                      src.document_slug,
-                                      src.section_title
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-surface px-2.5 py-1 text-left text-[11px] text-cyan-200 transition hover:border-cyan-500/50 hover:bg-canvas"
+                                  onClick={() => void handleOpenDocument(src.document_slug, src.section_title)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-surface px-2.5 py-1 text-left text-[11px] text-cyan-200 transition hover:border-cyan-500/50"
                                 >
-                                  <span className="font-medium">
-                                    {src.document_title.replace(
-                                      " (Contenido de Demostración)",
-                                      ""
-                                    )}
-                                  </span>
+                                  <span className="font-medium">{src.document_title}</span>
                                   <span className="text-zinc-500">·</span>
-                                  <span className="text-zinc-300">
-                                    {src.section_title}
-                                  </span>
+                                  <span className="text-zinc-300">pág. {src.page_number ?? 1}</span>
                                 </button>
                               ))}
                             </div>
                           </div>
                         )}
 
-                        {/* Opción de escalamiento */}
-                        {msg.escalated && (
+                        {msg.escalated && !msg.pendingConfirmation && (
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
                             <div className="flex items-center gap-2">
                               <LifeBuoy className="h-4 w-4 shrink-0 text-amber-300" />
-                              <span>
-                                ¿Necesitas ayuda de un agente humano con este caso?
-                              </span>
+                              <span>¿Derivar esta consulta a un agente humano?</span>
                             </div>
                             <button
                               type="button"
                               disabled={escalatingId === msg.id}
                               onClick={() => void handleEscalate(msg)}
-                              className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-100 transition hover:bg-amber-500/30 disabled:opacity-50"
+                              className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-500/30 disabled:opacity-50"
                             >
-                              {escalatingId === msg.id
-                                ? "Escalando..."
-                                : "Escalar consulta"}
+                              {escalatingId === msg.id ? "Creando ticket..." : "Derivar a humano"}
                             </button>
                           </div>
                         )}
                       </div>
                       <span className="mt-1 px-1 text-[10px] text-zinc-500">
-                        {msg.role === "user" ? "Tú" : "Lynx"} · {msg.timestamp}
+                        {msg.role === "user" ? "Tú" : `Lynx (${msg.model ?? "demo"})`} · {msg.timestamp}
+                        {msg.latencyMs ? ` · ${msg.latencyMs} ms` : ""}
                       </span>
                     </div>
                   ))
@@ -424,7 +469,7 @@ export default function HomePage() {
                 {sending && (
                   <div className="flex items-center gap-2 text-xs text-zinc-400">
                     <Sparkles className="h-4 w-4 animate-spin text-cyan-400" />
-                    <span>Lynx está verificando fuentes y herramientas...</span>
+                    <span>Consultando documentos vigentes y herramientas...</span>
                   </div>
                 )}
 
@@ -438,7 +483,6 @@ export default function HomePage() {
                 <div ref={chatEndRef} />
               </div>
 
-              {/* Barra de entrada */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -452,13 +496,13 @@ export default function HomePage() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     maxLength={600}
-                    placeholder="Pregunta sobre devoluciones, entregas, pedido LYX-1001 o indicadores..."
-                    className="w-full rounded-xl border border-borderSubtle bg-canvas px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-cyan-500/60"
+                    placeholder="Pregunta sobre políticas, pedido LYX-1001, crear un reclamo o hablar con un humano..."
+                    className="w-full rounded-xl border border-borderSubtle bg-canvas px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none focus:border-cyan-500/60"
                   />
                   <button
                     type="submit"
                     disabled={sending || !input.trim()}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-4 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-40"
+                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-4 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">Enviar</span>
@@ -468,11 +512,7 @@ export default function HomePage() {
             </div>
           )}
 
-          {activeTab === "orders" && (
-            <div className="mx-auto w-full max-w-2xl">
-              <OrderTrackerCard />
-            </div>
-          )}
+          {activeTab === "orders" && <OrdersTab />}
 
           {activeTab === "logistics" && (
             <LogisticsPanel
@@ -483,19 +523,28 @@ export default function HomePage() {
             />
           )}
 
+          {activeTab === "claims" && <ClaimsTab />}
+
+          {activeTab === "conversations" && <ConversationsTab />}
+
           {activeTab === "docs" && (
             <DocumentsTab
               documents={documents}
               documentBusy={documentBusy}
               documentMessage={documentMessage}
+              userRole={userRole}
               onUpload={handleUpload}
               onOpenDocument={handleOpenDocument}
+              onArchiveDocument={handleArchive}
               onDeleteDocument={async (id) => {
                 await deleteDocument(id);
                 setDocuments(await fetchDocuments());
+                setDocumentMessage("Documento eliminado.");
               }}
             />
           )}
+
+          {activeTab === "settings" && <SettingsTab userRole={userRole} />}
         </section>
       </main>
 
