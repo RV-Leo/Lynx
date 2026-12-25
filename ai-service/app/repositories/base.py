@@ -2,11 +2,15 @@ from typing import Optional, Protocol
 
 from ..embeddings import keyword_overlap_score
 from ..models import (
+    ClaimRecord,
     DocumentDetail,
     DocumentSummary,
+    DocumentVersionSummary,
     LogisticsSummary,
     OrderRecord,
     SourceCitation,
+    TenantSettings,
+    ToolExecutionRecord,
 )
 
 
@@ -15,24 +19,63 @@ class DatabaseUnavailableError(RuntimeError):
 
 
 class DataRepository(Protocol):
-    """Interfaz común para acceso a documentos, pedidos y métricas."""
+    """Interfaz común multi-tenant para documentos, pedidos, reclamos y trazabilidad."""
 
     def check_health(self) -> tuple[bool, int, Optional[str]]:
         ...
 
-    def search_chunks(self, query: str, top_k: int = 4) -> list[SourceCitation]:
+    def get_tenant_settings(self, tenant_id: Optional[str] = None) -> Optional[TenantSettings]:
         ...
 
-    def get_order(self, code: str) -> Optional[OrderRecord]:
+    def search_chunks(
+        self, query: str, top_k: int = 5, tenant_id: Optional[str] = None
+    ) -> list[SourceCitation]:
         ...
 
-    def get_logistics_summary(self) -> LogisticsSummary:
+    def get_order(self, code: str, tenant_id: Optional[str] = None) -> Optional[OrderRecord]:
         ...
 
-    def list_documents(self) -> list[DocumentSummary]:
+    def list_orders(self, tenant_id: Optional[str] = None) -> list[OrderRecord]:
         ...
 
-    def get_document(self, slug: str) -> Optional[DocumentDetail]:
+    def get_logistics_summary(self, tenant_id: Optional[str] = None) -> LogisticsSummary:
+        ...
+
+    def list_documents(
+        self, tenant_id: Optional[str] = None, include_archived: bool = True
+    ) -> list[DocumentSummary]:
+        ...
+
+    def get_document(self, slug: str, tenant_id: Optional[str] = None) -> Optional[DocumentDetail]:
+        ...
+
+    def get_document_versions(
+        self, ref: str, tenant_id: Optional[str] = None
+    ) -> list[DocumentVersionSummary]:
+        ...
+
+    def create_claim(
+        self,
+        *,
+        tenant_id: Optional[str] = None,
+        record_type: str = "reclamo",
+        order_code: Optional[str] = None,
+        claim_type: str,
+        description: str,
+        conversation_id: Optional[str] = None,
+        conversation_summary: str = "",
+        customer_contact_masked: str = "",
+        priority: str = "media",
+    ) -> ClaimRecord:
+        ...
+
+    def record_tool_execution(
+        self,
+        record: ToolExecutionRecord,
+        *,
+        tenant_id: Optional[str] = None,
+        conversation_id: Optional[str] = None,
+    ) -> None:
         ...
 
 

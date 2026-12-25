@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 import io
 import re
 from pathlib import Path
@@ -21,12 +22,12 @@ ALLOWED_CONTENT_TYPES = {
 
 
 class DocumentValidationError(ValueError):
-    """El archivo no cumple las reglas de la demostración."""
+    """El archivo no cumple las reglas de validación de PDF."""
 
 
 def sanitize_filename(name: str) -> str:
-    """Quita rutas y caracteres raros. Conserva un nombre PDF legible."""
-    base = Path(name or "").name.replace("\\", "").replace("/", "")
+    """Quita rutas y caracteres peligrosos. Conserva un nombre PDF legible."""
+    base = Path(name or "").name.replace("\\", "").replace("/", "").replace("\x00", "")
     base = re.sub(r"[^A-Za-z0-9._ -]", "", base).strip().strip(".")
     base = re.sub(r"\s+", "_", base)
     if not base.lower().endswith(".pdf"):
@@ -52,12 +53,12 @@ def validate_pdf(data: bytes, filename: str, content_type: str | None) -> str:
     if len(data) > MAX_PDF_BYTES:
         raise DocumentValidationError("El PDF supera el máximo de 10 MB.")
     if not data.startswith(b"%PDF"):
-        raise DocumentValidationError("El archivo no tiene el formato PDF.")
+        raise DocumentValidationError("El archivo no tiene el formato PDF válido.")
     return safe_name
 
 
 def extract_pdf_pages(data: bytes) -> list[DocumentPage]:
-    """Extrae texto por página. Si el PDF trae instrucciones, siguen siendo texto plano."""
+    """Extrae texto por página. Cualquier instrucción dentro del PDF sigue siendo dato plano."""
     try:
         reader = PdfReader(io.BytesIO(data))
     except Exception as exc:
@@ -72,7 +73,9 @@ def extract_pdf_pages(data: bytes) -> list[DocumentPage]:
             text = page.extract_text() or ""
         except Exception:
             text = ""
-        pages.append(DocumentPage(page=index, title=f"Página {index}", text=text.strip()))
+        # Limpiar bytes nulos para evitar fallos en PostgreSQL
+        cleaned = text.replace("\x00", "").strip()
+        pages.append(DocumentPage(page=index, title=f"Página {index}", text=cleaned))
 
     if not any(page.text for page in pages):
         raise DocumentValidationError("No se pudo extraer texto del PDF. Usa un PDF con texto seleccionable.")
@@ -85,11 +88,16 @@ def build_pdf_document(
     filename: str,
     content_type: str | None,
     slug: str,
+    title_override: str | None = None,
+    category: str = "politicas",
+    effective_date: date | None = None,
+    version_number: int = 1,
     is_demo: bool = False,
 ) -> tuple[DocumentDetail, list]:
     safe_name = validate_pdf(data, filename, content_type)
     pages = extract_pdf_pages(data)
-    title = Path(safe_name).stem.replace("_", " ").replace("-", " ").strip() or "Documento"
+    derived_title = Path(safe_name).stem.replace("_", " ").replace("-", " ").strip() or "Documento"
+    title = (title_override or "").strip() or derived_title
     content_lines = [f"# {title}", ""]
     for page in pages:
         content_lines.append(f"## {page.title}")
@@ -99,13 +107,21 @@ def build_pdf_document(
     doc = DocumentDetail(
         slug=slug,
         title=title,
-        category="subido",
+        category=category or "politicas",
         is_demo=is_demo,
         content="\n".join(content_lines).strip(),
         filename=safe_name,
         status="listo",
         page_count=len(pages),
+        version_number=version_number,
+        effective_date=effective_date or date.today(),
         pages=pages,
     )
-    chunks = chunks_from_pages(slug=slug, title=title, category=doc.category, pages=pages)
+    chunks = chunks_from_pages(
+        slug=slug,
+        title=title,
+        category=doc.category,
+        pages=pages,
+        version_number=version_number,
+    )
     return doc, chunks

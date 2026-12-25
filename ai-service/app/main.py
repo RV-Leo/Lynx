@@ -1,7 +1,9 @@
-from pathlib import Path
+from datetime import date
+import json
 from time import perf_counter
-from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from typing import Optional
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from .agents.coordinator import classify_intent
 from .agents.logistics_agent import handle_logistics_query
@@ -15,24 +17,40 @@ from .models import (
     ChatResponse,
     DocumentDetail,
     DocumentSummary,
+    DocumentVersionSummary,
     HealthResponse,
     LogisticsSummary,
     OrderRecord,
 )
 from .repository import DataRepository, DatabaseUnavailableError, PostgresRepository
+from .storage import DocumentStorage
 
 
 def get_repository() -> DataRepository:
-    """Provee el repositorio activo (PostgreSQL por defecto)."""
+    """Provee el repositorio activo (PostgreSQL / Supabase por defecto)."""
     return PostgresRepository(settings.database_url)
+
+
+def _resolve_tenant(tenant_id_param: Optional[str], header_tenant: Optional[str]) -> str:
+    return (tenant_id_param or header_tenant or settings.default_tenant_id).strip()
+
+
+def _parse_effective_date(raw: Optional[str]) -> Optional[date]:
+    if not raw or not raw.strip():
+        return None
+    try:
+        return date.fromisoformat(raw.strip()[:10])
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Fecha de vigencia inválida (usa YYYY-MM-DD).")
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Lynx AI Service",
-        description="Servicio de RAG, clasificación de consultas y herramientas de demostración.",
-        version="1.0.0",
+        description="Motor RAG multi-negocio, versionado de documentos, herramientas del agente y trazabilidad.",
+        version="2.0.0",
     )
+    storage = DocumentStorage(settings)
 
     @app.exception_handler(DatabaseUnavailableError)
     async def db_unavailable_handler(_request: Request, exc: DatabaseUnavailableError) -> JSONResponse:
@@ -48,103 +66,270 @@ def create_app() -> FastAPI:
     @app.get("/health", response_model=HealthResponse)
     def health(repo: DataRepository = Depends(get_repository)) -> HealthResponse:
         ok, count, detail = repo.check_health()
+        mode = active_response_mode(settings)
         return HealthResponse(
             status="ok" if ok else "degraded",
             database="connected" if ok else "unavailable",
-            mode=active_response_mode(settings),
+            mode=mode,
+            llm_provider=settings.llm_provider if mode == "llm" else "demo",
+            llm_model=settings.llm_model if mode == "llm" else "demo",
+            embedding_provider=settings.embedding_provider,
+            embedding_model=settings.embedding_model,
+            storage_backend="supabase" if storage.uses_supabase else "local",
             documents_indexed=count,
             detail=detail,
         )
 
-    @app.post("/chat", response_model=ChatResponse)
-    def chat(payload: ChatRequest, repo: DataRepository = Depends(get_repository)) -> ChatResponse:
+    def _run_chat(payload: ChatRequest, repo: DataRepository, tenant_id: str) -> ChatResponse:
         started = perf_counter()
+        tenant_settings = repo.get_tenant_settings(tenant_id) if hasattr(repo, "get_tenant_settings") else None
         intent = classify_intent(payload.message)
+
         if intent == "orders":
-            result = handle_orders_query(payload.message, repo, settings)
+            result = handle_orders_query(payload.message, repo, settings, tenant_id=tenant_id)
         elif intent == "logistics":
-            result = handle_logistics_query(repo, settings, payload.message)
+            result = handle_logistics_query(repo, settings, payload.message, tenant_id=tenant_id)
         else:
-            result = handle_policies_query(payload.message, repo, settings)
+            result = handle_policies_query(
+                payload.message,
+                repo,
+                settings,
+                tenant_id=tenant_id,
+                tenant_settings=tenant_settings,
+            )
+
+        latency_ms = int((perf_counter() - started) * 1000)
+        result.latency_ms = latency_ms
+
         trace = getattr(repo, "record_query_trace", None)
         if callable(trace):
-            trace(payload.message, [s.chunk_id for s in result.sources if s.chunk_id is not None],
-                  result.answer, settings.llm_model if result.mode == "llm" else "demo", int((perf_counter()-started)*1000))
+            top_score = max((s.score for s in result.sources), default=0.0)
+            trace(
+                payload.message,
+                [s.chunk_id for s in result.sources if s.chunk_id is not None],
+                result.answer,
+                result.model,
+                latency_ms,
+                tenant_id=tenant_id,
+                intent=result.intent,
+                provider=result.provider,
+                mode=result.mode,
+                top_score=top_score,
+                answered=result.answered,
+                escalated=result.escalated,
+                suggested_topic=result.suggested_topic,
+                sources_snapshot=[
+                    {
+                        "document_slug": s.document_slug,
+                        "document_title": s.document_title,
+                        "section_title": s.section_title,
+                        "page_number": s.page_number,
+                        "score": s.score,
+                    }
+                    for s in result.sources
+                ],
+                tool_executions=[t.model_dump() for t in result.tool_executions],
+            )
         return result
 
+    @app.post("/chat", response_model=ChatResponse)
+    def chat(
+        payload: ChatRequest,
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> ChatResponse:
+        tenant_id = _resolve_tenant(payload.tenant_id, x_tenant_id)
+        return _run_chat(payload, repo, tenant_id)
+
+    @app.post("/chat/stream")
+    def chat_stream(
+        payload: ChatRequest,
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> StreamingResponse:
+        tenant_id = _resolve_tenant(payload.tenant_id, x_tenant_id)
+        result = _run_chat(payload, repo, tenant_id)
+
+        def event_generator():
+            words = result.answer.split(" ")
+            chunk_size = 4
+            for i in range(0, len(words), chunk_size):
+                piece = " ".join(words[i : i + chunk_size])
+                if i + chunk_size < len(words):
+                    piece += " "
+                yield f"event: delta\ndata: {json.dumps({'text': piece}, ensure_ascii=False)}\n\n"
+            yield f"event: done\ndata: {json.dumps(result.model_dump(mode='json'), ensure_ascii=False)}\n\n"
+
+        return StreamingResponse(event_generator(), media_type="text/event-stream")
+
     @app.get("/orders/{code}", response_model=OrderRecord)
-    def get_order(code: str, repo: DataRepository = Depends(get_repository)) -> OrderRecord:
-        order = repo.get_order(code)
+    def get_order(
+        code: str,
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> OrderRecord:
+        order = repo.get_order(code, tenant_id=_resolve_tenant(None, x_tenant_id))
         if not order:
-            raise HTTPException(
-                status_code=404,
-                detail=f"No se encontró el pedido ficticio '{code.upper()}'.",
-            )
+            raise HTTPException(status_code=404, detail=f"No se encontró el pedido '{code.upper()}'.")
         return order
 
     @app.get("/metrics", response_model=LogisticsSummary)
-    def get_metrics(repo: DataRepository = Depends(get_repository)) -> LogisticsSummary:
-        return repo.get_logistics_summary()
+    def get_metrics(
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> LogisticsSummary:
+        return repo.get_logistics_summary(tenant_id=_resolve_tenant(None, x_tenant_id))
 
     @app.get("/documents", response_model=list[DocumentSummary])
-    def list_documents(repo: DataRepository = Depends(get_repository)) -> list[DocumentSummary]:
-        return repo.list_documents()
+    @app.get("/v1/documents", response_model=list[DocumentSummary])
+    def list_documents(
+        include_archived: bool = Query(default=True),
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> list[DocumentSummary]:
+        return repo.list_documents(
+            tenant_id=_resolve_tenant(None, x_tenant_id),
+            include_archived=include_archived,
+        )
 
-    @app.get("/documents/{slug}", response_model=DocumentDetail)
-    def get_document(slug: str, repo: DataRepository = Depends(get_repository)) -> DocumentDetail:
+    @app.get("/documents/{doc_ref}", response_model=DocumentDetail)
+    @app.get("/v1/documents/{doc_ref}", response_model=DocumentDetail)
+    def get_document(
+        doc_ref: str,
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> DocumentDetail:
+        tid = _resolve_tenant(None, x_tenant_id)
         getter = getattr(repo, "get_document_ref", repo.get_document)
-        doc = getter(slug)
+        doc = getter(doc_ref, tenant_id=tid)
         if not doc:
-            raise HTTPException(status_code=404, detail="Documento de demostración no encontrado.")
+            raise HTTPException(status_code=404, detail="Documento no encontrado.")
         return doc
+
+    @app.get("/v1/documents/{doc_ref}/versions", response_model=list[DocumentVersionSummary])
+    def list_document_versions(
+        doc_ref: str,
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> list[DocumentVersionSummary]:
+        return repo.get_document_versions(doc_ref, tenant_id=_resolve_tenant(None, x_tenant_id))
 
     @app.post("/v1/documents", response_model=DocumentDetail, status_code=201)
-    async def upload_document(file: UploadFile = File(...), repo: DataRepository = Depends(get_repository)) -> DocumentDetail:
-        data = await file.read(10 * 1024 * 1024 + 1)
+    async def upload_document(
+        file: UploadFile = File(...),
+        title: Optional[str] = Form(default=None),
+        category: Optional[str] = Form(default="politicas"),
+        effective_date: Optional[str] = Form(default=None),
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> DocumentDetail:
+        tid = _resolve_tenant(None, x_tenant_id)
+        eff_date = _parse_effective_date(effective_date)
+        data = await file.read(settings.max_pdf_bytes + 1)
+        slug = slug_from_filename(file.filename or "")
         try:
-            parsed, chunks = build_pdf_document(data=data, filename=file.filename or "", content_type=file.content_type,
-                                                slug=slug_from_filename(file.filename or ""))
+            parsed, chunks = build_pdf_document(
+                data=data,
+                filename=file.filename or "",
+                content_type=file.content_type,
+                slug=slug,
+                title_override=title,
+                category=category or "politicas",
+                effective_date=eff_date,
+                version_number=1,
+            )
         except DocumentValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        uploads = Path(settings.uploads_dir)
-        uploads.mkdir(parents=True, exist_ok=True)
-        saved = repo.save_indexed_document(parsed, chunks, storage_path=None)
-        return saved
 
-    @app.get("/v1/documents", response_model=list[DocumentSummary])
-    def list_documents_v1(repo: DataRepository = Depends(get_repository)) -> list[DocumentSummary]:
-        return repo.list_documents()
-
-    @app.get("/v1/documents/{doc_ref}", response_model=DocumentDetail)
-    def get_document_v1(doc_ref: str, repo: DataRepository = Depends(get_repository)) -> DocumentDetail:
-        doc = repo.get_document_ref(doc_ref)
-        if not doc:
-            raise HTTPException(status_code=404, detail="Documento no encontrado.")
-        return doc
+        storage_path, backend = storage.upload_pdf(
+            tenant_id=tid,
+            doc_slug=slug,
+            version_number=1,
+            safe_filename=parsed.filename,
+            data=data,
+        )
+        return repo.save_indexed_document(
+            parsed,
+            chunks,
+            tenant_id=tid,
+            storage_path=storage_path,
+            storage_backend=backend,
+        )
 
     @app.put("/v1/documents/{doc_id}", response_model=DocumentDetail)
-    async def replace_document_v1(doc_id: int, file: UploadFile = File(...), repo: DataRepository = Depends(get_repository)) -> DocumentDetail:
-        current = repo.get_document_ref(str(doc_id))
+    async def replace_document_v1(
+        doc_id: str,
+        file: UploadFile = File(...),
+        title: Optional[str] = Form(default=None),
+        category: Optional[str] = Form(default=None),
+        effective_date: Optional[str] = Form(default=None),
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> DocumentDetail:
+        tid = _resolve_tenant(None, x_tenant_id)
+        current = repo.get_document_ref(doc_id, tenant_id=tid)
         if not current:
             raise HTTPException(status_code=404, detail="Documento no encontrado.")
-        if current.is_demo:
-            raise HTTPException(status_code=409, detail="Los documentos semilla no se pueden reemplazar.")
-        data = await file.read(10 * 1024 * 1024 + 1)
+        eff_date = _parse_effective_date(effective_date) or current.effective_date
+        next_version = (current.version_number or 1) + 1
+        data = await file.read(settings.max_pdf_bytes + 1)
         try:
-            parsed, chunks = build_pdf_document(data=data, filename=file.filename or "", content_type=file.content_type,
-                                                slug=current.slug)
+            parsed, chunks = build_pdf_document(
+                data=data,
+                filename=file.filename or "",
+                content_type=file.content_type,
+                slug=current.slug,
+                title_override=title or current.title,
+                category=category or current.category,
+                effective_date=eff_date,
+                version_number=next_version,
+                is_demo=current.is_demo,
+            )
         except DocumentValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return repo.save_indexed_document(parsed, chunks, replace_id=doc_id)
+
+        storage_path, backend = storage.upload_pdf(
+            tenant_id=tid,
+            doc_slug=current.slug,
+            version_number=next_version,
+            safe_filename=parsed.filename,
+            data=data,
+        )
+        return repo.save_indexed_document(
+            parsed,
+            chunks,
+            tenant_id=tid,
+            storage_path=storage_path,
+            storage_backend=backend,
+            replace_id=str(current.id),
+        )
+
+    @app.post("/v1/documents/{doc_id}/archive", response_model=DocumentDetail)
+    def archive_document_v1(
+        doc_id: str,
+        archived: bool = Query(default=True),
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> DocumentDetail:
+        tid = _resolve_tenant(None, x_tenant_id)
+        updated = repo.archive_document(doc_id, archived=archived, tenant_id=tid)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Documento no encontrado.")
+        return updated
 
     @app.delete("/v1/documents/{doc_id}", status_code=204)
-    def delete_document_v1(doc_id: int, repo: DataRepository = Depends(get_repository)) -> None:
-        current = repo.get_document_ref(str(doc_id))
+    def delete_document_v1(
+        doc_id: str,
+        x_tenant_id: Optional[str] = Header(default=None),
+        repo: DataRepository = Depends(get_repository),
+    ) -> None:
+        tid = _resolve_tenant(None, x_tenant_id)
+        current = repo.get_document_ref(doc_id, tenant_id=tid)
         if not current:
             raise HTTPException(status_code=404, detail="Documento no encontrado.")
         if current.is_demo:
-            raise HTTPException(status_code=409, detail="Los documentos semilla no se pueden eliminar.")
-        repo.delete_document(str(doc_id))
+            raise HTTPException(status_code=409, detail="Los documentos base de demostración se archivan, no se eliminan.")
+        repo.delete_document(str(current.id), tenant_id=tid)
 
     return app
 

@@ -1,7 +1,9 @@
+from datetime import date
 from pathlib import Path
 import re
 
-from .embeddings import embed_text
+from .config import settings
+from .embeddings import embed_text_configurable
 from .models import ChunkRecord, DocumentDetail, DocumentPage
 
 CATEGORY_BY_SLUG = {
@@ -18,7 +20,7 @@ TOKEN_OVERLAP = 90
 
 
 def estimate_tokens(text: str) -> list[str]:
-    """Aproxima tokens con palabras separadas por espacio. Sirve sin un tokenizador externo."""
+    """Aproxima tokens con palabras separadas por espacio. Funciona sin tokenizador externo."""
     return re.findall(r"\S+", text.strip())
 
 
@@ -57,8 +59,9 @@ def chunks_from_pages(
     title: str,
     category: str,
     pages: list[DocumentPage],
+    version_number: int = 1,
 ) -> list[ChunkRecord]:
-    """Indexa cada página y, si es larga, la divide con la ventana de tokens."""
+    """Indexa cada página y, si es larga, la divide con la ventana de tokens (500-800)."""
     chunks: list[ChunkRecord] = []
     chunk_index = 0
     for page in pages:
@@ -72,6 +75,12 @@ def chunks_from_pages(
             if total > 1:
                 section = f"{section} ({part_idx + 1}/{total})"
             searchable = f"{title}\n{section}\n{window}"
+            vec, emb_model = embed_text_configurable(
+                searchable,
+                provider=settings.embedding_provider,
+                model=settings.embedding_model,
+                api_key=settings.embedding_api_key,
+            )
             chunks.append(
                 ChunkRecord(
                     document_slug=slug,
@@ -80,8 +89,15 @@ def chunks_from_pages(
                     chunk_index=chunk_index,
                     page_number=page.page,
                     content=window,
-                    embedding=embed_text(searchable),
-                    metadata={"category": category, "page": page.page},
+                    token_count=len(estimate_tokens(window)),
+                    embedding=vec,
+                    version_number=version_number,
+                    metadata={
+                        "category": category,
+                        "page": page.page,
+                        "version": version_number,
+                        "embedding_model": emb_model,
+                    },
                 )
             )
             chunk_index += 1
@@ -138,6 +154,9 @@ def parse_markdown_document(path: Path) -> tuple[DocumentDetail, list[ChunkRecor
         filename=path.name,
         status="listo",
         page_count=max(1, len(pages)),
+        version_number=1,
+        effective_date=date.today(),
+        storage_backend="local",
         pages=pages,
     )
-    return doc, chunks_from_pages(slug=slug, title=title, category=category, pages=pages)
+    return doc, chunks_from_pages(slug=slug, title=title, category=category, pages=pages, version_number=1)

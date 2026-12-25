@@ -2,6 +2,7 @@ import hashlib
 import math
 import re
 import unicodedata
+import httpx
 
 EMBEDDING_DIM = 384
 
@@ -42,10 +43,21 @@ def _char_ngrams(token: str, n: int = 3) -> list[str]:
     return [token[i : i + n] for i in range(len(token) - n + 1)]
 
 
-def embed_text(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
-    """Genera un embedding determinista de 384 dimensiones basado en tokens y n-gramas.
+def _normalize_dim(vector: list[float], dim: int = EMBEDDING_DIM) -> list[float]:
+    if len(vector) > dim:
+        vector = vector[:dim]
+    elif len(vector) < dim:
+        vector = vector + [0.0] * (dim - len(vector))
+    norm = math.sqrt(sum(v * v for v in vector))
+    if norm == 0.0:
+        return vector
+    return [v / norm for v in vector]
 
-    Permite búsqueda vectorial en pgvector sin depender de modelos externos ni descargas.
+
+def embed_text(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
+    """Genera un embedding determinista local de 384 dimensiones basado en tokens y n-gramas.
+
+    Sirve como respaldo rápido y reproducible sin requerir GPU ni descargas.
     """
     vector = [0.0] * dim
     tokens = tokenize(text)
@@ -53,18 +65,64 @@ def embed_text(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
         return vector
 
     for token in tokens:
-        # Peso mayor para el token completo
         idx = int.from_bytes(hashlib.blake2b(token.encode("utf-8"), digest_size=4).digest(), "little") % dim
         vector[idx] += 2.0
-        # Subpalabras para tolerar plurales y conjugaciones en español
         for ng in _char_ngrams(token, 3):
             ng_idx = int.from_bytes(hashlib.blake2b(ng.encode("utf-8"), digest_size=4).digest(), "little") % dim
             vector[ng_idx] += 0.5
 
-    norm = math.sqrt(sum(v * v for v in vector))
-    if norm == 0.0:
-        return vector
-    return [v / norm for v in vector]
+    return _normalize_dim(vector, dim)
+
+
+def active_embedding_mode(provider: str, api_key: str) -> str:
+    p = (provider or "local").strip().lower()
+    if p in ("gemini", "openai") and (api_key or "").strip():
+        return "external"
+    return "local_fallback"
+
+
+def embed_text_configurable(
+    text: str,
+    *,
+    provider: str = "local",
+    model: str = "local-hash-384",
+    api_key: str = "",
+    dim: int = EMBEDDING_DIM,
+) -> tuple[list[float], str]:
+    """Calcula embeddings según EMBEDDING_PROVIDER/MODEL con fallback local seguro."""
+    p = (provider or "local").strip().lower()
+    key = (api_key or "").strip()
+
+    if p == "openai" and key:
+        try:
+            res = httpx.post(
+                "https://api.openai.com/v1/embeddings",
+                headers={"Authorization": f"Bearer {key}"},
+                json={"model": model or "text-embedding-3-small", "input": text, "dimensions": dim},
+                timeout=15.0,
+            )
+            res.raise_for_status()
+            vec = res.json()["data"][0]["embedding"]
+            return _normalize_dim([float(x) for x in vec], dim), f"openai:{model}"
+        except Exception:
+            return embed_text(text, dim), "local-hash-384 (fallback)"
+
+    if p == "gemini" and key:
+        try:
+            gem_model = model or "text-embedding-004"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{gem_model}:embedContent?key={key}"
+            res = httpx.post(
+                url,
+                json={"content": {"parts": [{"text": text}]}, "outputDimensionality": dim},
+                timeout=15.0,
+            )
+            res.raise_for_status()
+            vec = res.json()["embedding"]["values"]
+            return _normalize_dim([float(x) for x in vec], dim), f"gemini:{gem_model}"
+        except Exception:
+            return embed_text(text, dim), "local-hash-384 (fallback)"
+
+    return embed_text(text, dim), "local-hash-384"
 
 
 def cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:

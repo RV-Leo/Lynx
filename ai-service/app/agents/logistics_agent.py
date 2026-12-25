@@ -4,43 +4,57 @@ from ..models import ChatResponse
 from ..repository import DataRepository
 
 
-def handle_logistics_query(repo: DataRepository, settings: Settings, query: str = "") -> ChatResponse:
-    """Consulta indicadores logísticos e incidencias ficticias desde la base de datos."""
+def handle_logistics_query(
+    repo: DataRepository,
+    settings: Settings,
+    query: str = "",
+    *,
+    tenant_id: str | None = None,
+) -> ChatResponse:
+    """Consulta indicadores logísticos calculados e incidencias desde la base de datos."""
     mode = active_response_mode(settings)
-    summary = repo.get_logistics_summary()
+    provider = settings.llm_provider if mode == "llm" else "demo"
+    model = settings.llm_model if mode == "llm" else "demo"
+    tid = tenant_id or settings.default_tenant_id
+    summary = repo.get_logistics_summary(tenant_id=tid)
 
     if not summary.latest_metric:
         return ChatResponse(
             answer=(
-                "No hay indicadores logísticos registrados en este momento en la base de datos de demostración. "
-                "Te sugiero escalar la consulta al equipo operativo."
+                "No hay indicadores logísticos registrados en este momento. "
+                "Te sugiero derivar la consulta al equipo operativo."
             ),
             intent="logistics",
             mode=mode,
+            provider=provider,
+            model=model,
+            embedding_model=settings.embedding_model,
             sources=[],
             escalated=True,
-            escalation_reason="Sin métricas logísticas disponibles en base de datos.",
+            answered=False,
+            suggested_topic="Sin datos logísticos",
+            escalation_reason="Sin métricas logísticas disponibles.",
             metrics_data=summary,
         )
 
     m = summary.latest_metric
     lines = [
-        f"Indicadores logísticos de demostración (fecha **{m.metric_date.isoformat()}**):",
-        f"- **Pedidos pendientes de despacho:** {m.pending_orders}",
-        f"- **Pedidos en ruta:** {m.in_transit_orders}",
-        f"- **Pedidos con retraso:** {m.delayed_orders}",
-        f"- **Entregados hoy:** {m.delivered_today}",
-        f"- **Incidencias abiertas:** {m.open_incidents}",
+        f"Indicadores logísticos actualizados (**{m.metric_date.isoformat()}**):",
+        f"- **Pedidos pendientes:** {m.pending_orders}",
+        f"- **Pedidos en ruta / despachados:** {m.in_transit_orders}",
+        f"- **Pedidos con retraso / incidencia:** {m.delayed_orders}",
+        f"- **Entregados:** {m.delivered_today}",
+        f"- **Incidencias abiertas o en revisión:** {m.open_incidents}",
         f"- **Tasa de entrega a tiempo:** {m.on_time_rate:.1f}%",
-        f"- **Nota operativa:** {m.notes}",
+        f"- **Nota:** {m.notes}",
     ]
 
     if summary.recent_incidents:
         lines.append("")
-        lines.append("Incidencias recientes registradas:")
-        for inc in summary.recent_incidents[:3]:
+        lines.append("**Incidencias recientes:**")
+        for inc in summary.recent_incidents[:4]:
             ref = f"Pedido {inc.order_code}" if inc.order_code else "Almacén"
-            lines.append(f"- [{inc.severity.upper()}] {ref} ({inc.status}): {inc.summary}")
+            lines.append(f"- [{str(inc.severity).upper()}] {ref} ({inc.status}): {inc.summary}")
 
     deterministic_text = "\n".join(lines)
     if mode == "llm" and query:
@@ -48,6 +62,8 @@ def handle_logistics_query(repo: DataRepository, settings: Settings, query: str 
             answer = generate_grounded_response(query, deterministic_text, settings)
         except Exception:
             mode = "demo"
+            provider = "demo"
+            model = "demo"
             answer = deterministic_text
     else:
         answer = deterministic_text
@@ -56,6 +72,9 @@ def handle_logistics_query(repo: DataRepository, settings: Settings, query: str 
         answer=answer,
         intent="logistics",
         mode=mode,
+        provider=provider,
+        model=model,
+        embedding_model=settings.embedding_model,
         sources=[],
         escalated=False,
         metrics_data=summary,
