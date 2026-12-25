@@ -1,0 +1,41 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "slug": "brava-tech-hogar",
+  "name": "Brava Tech & Hogar",
+  "industry": "Audífonos, accesorios y electrodomésticos pequeños",
+  "public_key": "pk_demo_brava_2026",
+  "assistant_name": "Brava Asistente",
+  "assistant_tone": "cercano y claro",
+  "welcome_message": "¡Hola! Soy el asistente virtual de Brava Tech & Hogar (demo). Puedo ayudarte con cambios, devoluciones, garantías, entregas y el estado de tu pedido.",
+  "primary_color": "#0F766E",
+  "secondary_color": "#F59E0B",
+  "background_color": "#F8FAFC",
+  "allowed_domains": [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3001"
+  ],
+  "escalation_threshold": 0.30,
+  "delivery_districts": [
+    "Miraflores",
+    "San Isidro",
+    "San Borja",
+    "Santiago de Surco",
+    "Magdalena del Mar",
+    "Jesús María",
+    "Lince",
+    "Barranco",
+    "La Molina",
+    "Los Olivos",
+    "Callao"
+  ],
+  "policies_summary": {
+    "exchange_days": 30,
+    "return_days_tech_and_appliances": 10,
+    "return_days_accessories_and_home": 30,
+    "warranty_tech_and_appliances": "12 meses",
+    "warranty_accessories_and_home": "90 días calendario"
+  },
+  "is_demo": true,
+  "active": true
+}

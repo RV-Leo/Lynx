@@ -2,74 +2,267 @@
   {
     "code": "LYX-1001",
     "customer_alias": "Camila Paredes (Demo)",
+    "customer_email_masked": "c***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *41",
     "status": "en_ruta",
     "district": "Miraflores",
+    "address_masked": "Av. Larco *** (Demo)",
     "items": [
-      { "sku": "DEMO-AUD-01", "name": "Audífonos Inalámbricos Studio (Demo)", "qty": 1, "price_pen": 289.0 }
+      { "sku": "BRV-AUD-01", "name": "Audífonos Inalámbricos Brava Pulse", "category": "audio", "qty": 1, "price_pen": 289.0 }
     ],
     "total_pen": 289.0,
-    "estimated_delivery": "2026-12-18",
-    "tracking_note": "Unidad de reparto salió del centro de distribución a las 09:40. Entrega estimada entre 14:00 y 18:00."
+    "estimated_delivery": "2026-12-26",
+    "tracking_note": "Unidad de reparto salió del centro de distribución a las 09:40. Entrega estimada entre 14:00 y 18:00.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-24T10:15:00Z", "note": "Pago ficticio confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-24T14:20:00Z", "note": "Packing completado." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-25T07:30:00Z", "note": "Cargado en unidad sur." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-25T09:40:00Z", "note": "En camino a Miraflores." },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "Pendiente de entrega." }
+    ]
   },
   {
     "code": "LYX-1002",
     "customer_alias": "Mateo Quispe (Demo)",
+    "customer_email_masked": "m***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *18",
     "status": "en_preparacion",
     "district": "San Borja",
+    "address_masked": "Calle Comercio *** (Demo)",
     "items": [
-      { "sku": "DEMO-CAF-02", "name": "Cafetera Espresso Compacta (Demo)", "qty": 1, "price_pen": 549.0 },
-      { "sku": "DEMO-TAZ-04", "name": "Set de Tazas Cerámica x4 (Demo)", "qty": 1, "price_pen": 79.0 }
+      { "sku": "BRV-CAF-03", "name": "Cafetera Espresso Compacta", "category": "electrodomesticos", "qty": 1, "price_pen": 549.0 },
+      { "sku": "BRV-HER-05", "name": "Hervidor Digital Brava Control", "category": "electrodomesticos", "qty": 1, "price_pen": 179.0 }
     ],
-    "total_pen": 628.0,
-    "estimated_delivery": "2026-12-19",
-    "tracking_note": "Pedido en zona de packing con embalaje protector para artículos frágiles."
+    "total_pen": 728.0,
+    "estimated_delivery": "2026-12-27",
+    "tracking_note": "Pedido en zona de packing con doble embalaje protector para artículos frágiles.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-25T08:05:00Z", "note": "Orden registrada." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-25T11:10:00Z", "note": "Embalaje frágil en curso." },
+      { "stage": "despachado", "label": "Despachado", "done": false, "at": null, "note": "Por despachar." },
+      { "stage": "en_ruta", "label": "En ruta", "done": false, "at": null, "note": "" },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "" }
+    ]
   },
   {
     "code": "LYX-1003",
     "customer_alias": "Valeria Mendoza (Demo)",
+    "customer_email_masked": "v***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *03",
     "status": "entregado",
     "district": "Santiago de Surco",
+    "address_masked": "Av. Primavera *** (Demo)",
     "items": [
-      { "sku": "DEMO-ZAP-09", "name": "Zapatillas Running Urbanas Talla 38 (Demo)", "qty": 1, "price_pen": 219.0 }
+      { "sku": "BRV-PAR-02", "name": "Parlante Portátil Brava Mini", "category": "audio", "qty": 1, "price_pen": 159.0 }
     ],
-    "total_pen": 219.0,
-    "estimated_delivery": "2026-12-15",
-    "tracking_note": "Entregado en portería el 2026-12-15 a las 16:12 con conformidad digital."
+    "total_pen": 159.0,
+    "estimated_delivery": "2026-12-23",
+    "tracking_note": "Entregado en portería el 2026-12-23 a las 16:12 con conformidad digital.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-21T09:00:00Z", "note": "Orden confirmada." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-21T13:30:00Z", "note": "Empaquetado." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-22T08:15:00Z", "note": "Salió de almacén." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-23T09:20:00Z", "note": "En ruta Surco." },
+      { "stage": "entregado", "label": "Entregado", "done": true, "at": "2026-12-23T16:12:00Z", "note": "Recibido en portería." }
+    ]
   },
   {
     "code": "LYX-1004",
     "customer_alias": "Diego Salazar (Demo)",
+    "customer_email_masked": "d***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *77",
     "status": "retrasado",
     "district": "Los Olivos",
+    "address_masked": "Av. Antúnez de Mayolo *** (Demo)",
     "items": [
-      { "sku": "DEMO-MON-12", "name": "Monitor 24 pulgadas Full HD (Demo)", "qty": 1, "price_pen": 699.0 }
+      { "sku": "BRV-CAR-06", "name": "Cargador Rápido GaN 65W", "category": "accesorios", "qty": 2, "price_pen": 119.0 }
     ],
-    "total_pen": 699.0,
-    "estimated_delivery": "2026-12-17",
-    "tracking_note": "Retraso por congestión en ruta norte. Reprogramado para el siguiente bloque horario disponible."
+    "total_pen": 238.0,
+    "estimated_delivery": "2026-12-25",
+    "tracking_note": "Retraso por congestión en ruta norte. Reprogramado para el siguiente bloque horario disponible.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-23T11:00:00Z", "note": "Confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-23T16:00:00Z", "note": "Listo para despacho." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-24T07:50:00Z", "note": "Salió en ruta norte." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-24T10:30:00Z", "note": "Demora vehicular reportada." },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "Reprogramado." }
+    ]
   },
   {
     "code": "LYX-1005",
     "customer_alias": "Lucía Fernández (Demo)",
+    "customer_email_masked": "l***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *52",
     "status": "incidencia_reportada",
     "district": "Magdalena del Mar",
+    "address_masked": "Jr. Bolognesi *** (Demo)",
     "items": [
-      { "sku": "DEMO-LIC-07", "name": "Licuadora de Alta Potencia (Demo)", "qty": 1, "price_pen": 349.0 }
+      { "sku": "BRV-LIC-04", "name": "Licuadora Alta Potencia 1200W", "category": "electrodomesticos", "qty": 1, "price_pen": 349.0 }
     ],
     "total_pen": 349.0,
-    "estimated_delivery": "2026-12-16",
-    "tracking_note": "Cliente reportó caja golpeada al recibir. Caso en revisión para recojo y reposición."
+    "estimated_delivery": "2026-12-24",
+    "tracking_note": "Cliente reportó caja golpeada al recibir. Caso en revisión para recojo y reposición.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-22T09:15:00Z", "note": "Orden confirmada." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-22T15:00:00Z", "note": "Packing completado." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-23T08:00:00Z", "note": "Despachado." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-24T09:05:00Z", "note": "Entregado con empaque abollado." },
+      { "stage": "entregado", "label": "Entregado", "done": true, "at": "2026-12-24T13:18:00Z", "note": "Incidencia reportada dentro de 48h." }
+    ]
   },
   {
     "code": "LYX-1006",
     "customer_alias": "Andrés Huamán (Demo)",
+    "customer_email_masked": "a***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *69",
     "status": "listo_para_retiro",
     "district": "San Isidro",
+    "address_masked": "Módulo Brava San Isidro (Demo)",
     "items": [
-      { "sku": "DEMO-CAS-03", "name": "Casaca Impermeable Ligera Talla M (Demo)", "qty": 1, "price_pen": 189.0 }
+      { "sku": "BRV-BAS-07", "name": "Base de Carga Magnética 3 en 1", "category": "accesorios", "qty": 1, "price_pen": 149.0 }
     ],
-    "total_pen": 189.0,
-    "estimated_delivery": "2026-12-17",
-    "tracking_note": "Disponible en Módulo de Demostración San Isidro. Presentar código LYX-1006."
+    "total_pen": 149.0,
+    "estimated_delivery": "2026-12-25",
+    "tracking_note": "Disponible en Módulo de Demostración San Isidro. Presentar código LYX-1006.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-23T18:10:00Z", "note": "Confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-24T09:30:00Z", "note": "Listo en almacén." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-24T14:00:00Z", "note": "Transferido a módulo San Isidro." },
+      { "stage": "en_ruta", "label": "En ruta", "done": false, "at": null, "note": "Retiro en tienda." },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "Esperando recojo." }
+    ]
+  },
+  {
+    "code": "LYX-1007",
+    "customer_alias": "Sofía Castro (Demo)",
+    "customer_email_masked": "s***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *84",
+    "status": "recibido",
+    "district": "Barranco",
+    "address_masked": "Av. Grau *** (Demo)",
+    "items": [
+      { "sku": "BRV-LAM-08", "name": "Lámpara LED de Escritorio Brava", "category": "hogar", "qty": 2, "price_pen": 99.0 }
+    ],
+    "total_pen": 198.0,
+    "estimated_delivery": "2026-12-28",
+    "tracking_note": "Orden recibida hoy. Pendiente de asignación a zona de picking.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-25T15:30:00Z", "note": "Pago ficticio validado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": false, "at": null, "note": "" },
+      { "stage": "despachado", "label": "Despachado", "done": false, "at": null, "note": "" },
+      { "stage": "en_ruta", "label": "En ruta", "done": false, "at": null, "note": "" },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "" }
+    ]
+  },
+  {
+    "code": "LYX-1008",
+    "customer_alias": "Gabriel Rojas (Demo)",
+    "customer_email_masked": "g***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *25",
+    "status": "despachado",
+    "district": "Jesús María",
+    "address_masked": "Av. Brasil *** (Demo)",
+    "items": [
+      { "sku": "BRV-HER-05", "name": "Hervidor Digital Brava Control", "category": "electrodomesticos", "qty": 1, "price_pen": 179.0 }
+    ],
+    "total_pen": 179.0,
+    "estimated_delivery": "2026-12-26",
+    "tracking_note": "Despachado desde centro de distribución hacia estación zonal.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-24T12:00:00Z", "note": "Confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-24T17:00:00Z", "note": "Empaque verificado." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-25T10:15:00Z", "note": "En traslado zonal." },
+      { "stage": "en_ruta", "label": "En ruta", "done": false, "at": null, "note": "" },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "" }
+    ]
+  },
+  {
+    "code": "LYX-1009",
+    "customer_alias": "Paula Ríos (Demo)",
+    "customer_email_masked": "p***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *96",
+    "status": "entregado",
+    "district": "Lince",
+    "address_masked": "Av. Arequipa *** (Demo)",
+    "items": [
+      { "sku": "BRV-AUD-01", "name": "Audífonos Inalámbricos Brava Pulse", "category": "audio", "qty": 1, "price_pen": 289.0 },
+      { "sku": "BRV-CAR-06", "name": "Cargador Rápido GaN 65W", "category": "accesorios", "qty": 1, "price_pen": 119.0 }
+    ],
+    "total_pen": 408.0,
+    "estimated_delivery": "2026-12-24",
+    "tracking_note": "Entregado hoy a las 11:25 directamente al titular.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-22T14:20:00Z", "note": "Orden confirmada." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-22T18:10:00Z", "note": "Embalado." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-23T08:30:00Z", "note": "Despachado." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-24T09:10:00Z", "note": "En reparto." },
+      { "stage": "entregado", "label": "Entregado", "done": true, "at": "2026-12-24T11:25:00Z", "note": "Entrega exitosa." }
+    ]
+  },
+  {
+    "code": "LYX-1010",
+    "customer_alias": "Jorge Morales (Demo)",
+    "customer_email_masked": "j***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *33",
+    "status": "retrasado",
+    "district": "Callao",
+    "address_masked": "Av. Sáenz Peña *** (Demo)",
+    "items": [
+      { "sku": "BRV-CAF-03", "name": "Cafetera Espresso Compacta", "category": "electrodomesticos", "qty": 1, "price_pen": 549.0 }
+    ],
+    "total_pen": 549.0,
+    "estimated_delivery": "2026-12-24",
+    "tracking_note": "Primer intento fallido por ausencia de destinatario. Reprogramado para mañana.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-21T16:40:00Z", "note": "Confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-22T09:00:00Z", "note": "Embalaje reforzado." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-23T07:45:00Z", "note": "Ruta Callao." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-24T10:00:00Z", "note": "Intento 1 fallido." },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "Reprogramado." }
+    ]
+  },
+  {
+    "code": "LYX-1011",
+    "customer_alias": "Elena Vargas (Demo)",
+    "customer_email_masked": "e***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *11",
+    "status": "en_ruta",
+    "district": "La Molina",
+    "address_masked": "Av. Javier Prado Este *** (Demo)",
+    "items": [
+      { "sku": "BRV-PAR-02", "name": "Parlante Portátil Brava Mini", "category": "audio", "qty": 2, "price_pen": 159.0 }
+    ],
+    "total_pen": 318.0,
+    "estimated_delivery": "2026-12-25",
+    "tracking_note": "Unidad en tramo final por La Molina. Ventana 16:00–19:30.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-23T13:15:00Z", "note": "Confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": true, "at": "2026-12-24T08:40:00Z", "note": "Packing OK." },
+      { "stage": "despachado", "label": "Despachado", "done": true, "at": "2026-12-24T17:15:00Z", "note": "Despachado." },
+      { "stage": "en_ruta", "label": "En ruta", "done": true, "at": "2026-12-25T12:10:00Z", "note": "Última milla." },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "" }
+    ]
+  },
+  {
+    "code": "LYX-1012",
+    "customer_alias": "Renzo Navarro (Demo)",
+    "customer_email_masked": "r***@ejemplo.demo",
+    "customer_phone_masked": "+51 9** *** *60",
+    "status": "cancelado",
+    "district": "Miraflores",
+    "address_masked": "Calle José Gálvez *** (Demo)",
+    "items": [
+      { "sku": "BRV-BAS-07", "name": "Base de Carga Magnética 3 en 1", "category": "accesorios", "qty": 1, "price_pen": 149.0 }
+    ],
+    "total_pen": 149.0,
+    "estimated_delivery": "2026-12-23",
+    "tracking_note": "Cancelado a solicitud del cliente antes del despacho.",
+    "timeline": [
+      { "stage": "recibido", "label": "Recibido", "done": true, "at": "2026-12-22T11:00:00Z", "note": "Confirmado." },
+      { "stage": "en_preparacion", "label": "En preparación", "done": false, "at": null, "note": "Cancelado antes de packing." },
+      { "stage": "despachado", "label": "Despachado", "done": false, "at": null, "note": "" },
+      { "stage": "en_ruta", "label": "En ruta", "done": false, "at": null, "note": "" },
+      { "stage": "entregado", "label": "Entregado", "done": false, "at": null, "note": "" }
+    ]
   }
 ]

@@ -1,27 +1,29 @@
-# Política de Cambios, Devoluciones y Garantías (Contenido de Demostración)
+# Política de Cambios, Devoluciones y Garantías — Brava Tech & Hogar (Demostración)
 
-> **Aviso de demostración:** Este documento es contenido ficticio creado exclusivamente para el proyecto de portafolio **Lynx**. No representa políticas reales de ningún comercio ni constituye un canal oficial de atención.
+> **Aviso de demostración:** Este documento es contenido ficticio creado para **Brava Tech & Hogar** dentro de la plataforma **Lynx**. No representa políticas reales de ninguna empresa ni constituye un canal oficial de atención.
 
 ## 1. Plazos para cambios y devoluciones
 
-En el escenario ficticio de Lynx, los clientes disponen de hasta **30 días calendario** desde la recepción del pedido para solicitar un cambio de talla, color o modelo, o una devolución por desistimiento.
+En Brava Tech & Hogar (demostración), los clientes disponen de hasta **30 días calendario** desde la recepción del pedido para solicitar un **cambio** de modelo o color en productos sin uso y con empaque original.
 
-Para categorías de tecnología, electrodomésticos pequeños y audio, el plazo de devolución por desistimiento es de **10 días calendario**, siempre que el producto conserve sus sellos, accesorios completos y empaque original sin daños.
+Los plazos de **devolución por desistimiento** varían según la categoría del producto:
+- **Tecnología, audio y electrodomésticos pequeños** (audífonos, parlantes, cafeteras, licuadoras, hervidores): **10 días calendario** desde la entrega, conservando sellos, accesorios completos y caja original.
+- **Accesorios y hogar** (cargadores, bases de carga, lámparas de escritorio): **30 días calendario** desde la entrega, siempre que estén sin uso y con etiquetas intactas.
 
 ## 2. Condiciones generales del producto
 
 Todo artículo sujeto a cambio o devolución debe cumplir con las siguientes condiciones:
-- Estar sin uso, limpio y con etiquetas originales adheridas.
+- Estar sin uso, limpio y con sellos o etiquetas originales adheridas.
 - Incluir manuales, cables, cargadores, fundas u obsequios promocionales entregados en la compra.
 - Presentar el comprobante de compra digital o el código de pedido ficticio (formato `LYX-XXXX`).
 
-No aplican devoluciones por desistimiento en ropa interior abierta, productos de cuidado personal desprecintados ni tarjetas de regalo digitales ya canjeadas.
+No aplican devoluciones por desistimiento en accesorios de higiene personal desprecintados, productos dañados por mal uso ni tarjetas de regalo digitales ya canjeadas.
 
 ## 3. Garantía por fallas de fabricación
 
-Los productos ficticios comercializados en esta demostración cuentan con una garantía estándar por fallas de fabricación:
-- **Vestuario, calzado y hogar:** 90 días calendario desde la entrega.
-- **Electrodomésticos y tecnología:** 12 meses desde la fecha de entrega.
+Los productos ficticios de Brava Tech & Hogar cuentan con garantía estándar por fallas de fabricación:
+- **Audio, tecnología y electrodomésticos pequeños:** **12 meses** desde la fecha de entrega.
+- **Accesorios y hogar:** **90 días calendario** desde la entrega.
 
 Si se confirma una falla técnica dentro del periodo de garantía, el cliente puede optar por reparación autorizada, reemplazo por una unidad equivalente o nota de crédito según disponibilidad de inventario.
 
@@ -30,4 +32,4 @@ Si se confirma una falla técnica dentro del periodo de garantía, el cliente pu
 Una vez aprobada la revisión en almacén o módulo de atención, el reembolso se procesa al mismo medio de pago utilizado en la compra:
 - **Tarjeta de débito o crédito:** entre 5 y 12 días hábiles según la entidad emisora.
 - **Billeteras digitales o transferencia:** entre 2 y 4 días hábiles.
-- **Nota de crédito digital Lynx:** emisión inmediata tras la aprobación.
+- **Nota de crédito digital Brava:** emisión inmediata tras la aprobación.

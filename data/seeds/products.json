@@ -1,0 +1,98 @@
+[
+  {
+    "sku": "BRV-AUD-01",
+    "name": "Audífonos Inalámbricos Brava Pulse",
+    "category": "audio",
+    "description": "Cancelación activa de ruido, 36 horas de batería y carga rápida USB-C.",
+    "price_pen": 289.0,
+    "badge": "Más vendido",
+    "accent_color": "#0F766E",
+    "stock": 24,
+    "warranty_label": "12 meses",
+    "return_window_days": 10
+  },
+  {
+    "sku": "BRV-PAR-02",
+    "name": "Parlante Portátil Brava Mini",
+    "category": "audio",
+    "description": "Sonido 360°, resistencia IPX6 a salpicaduras y correa de transporte.",
+    "price_pen": 159.0,
+    "badge": "Nuevo",
+    "accent_color": "#0E7490",
+    "stock": 18,
+    "warranty_label": "12 meses",
+    "return_window_days": 10
+  },
+  {
+    "sku": "BRV-CAF-03",
+    "name": "Cafetera Espresso Compacta",
+    "category": "electrodomesticos",
+    "description": "Presión de 15 bares, espumador de leche integrado y depósito extraíble.",
+    "price_pen": 549.0,
+    "badge": "Top hogar",
+    "accent_color": "#B45309",
+    "stock": 9,
+    "warranty_label": "12 meses",
+    "return_window_days": 10
+  },
+  {
+    "sku": "BRV-LIC-04",
+    "name": "Licuadora Alta Potencia 1200W",
+    "category": "electrodomesticos",
+    "description": "Vaso de vidrio templado de 1.8 L con 6 cuchillas de acero inoxidable.",
+    "price_pen": 349.0,
+    "badge": null,
+    "accent_color": "#0F766E",
+    "stock": 14,
+    "warranty_label": "12 meses",
+    "return_window_days": 10
+  },
+  {
+    "sku": "BRV-HER-05",
+    "name": "Hervidor Digital Brava Control",
+    "category": "electrodomesticos",
+    "description": "Control de temperatura (60°–100°C), apagado automático y base giratoria.",
+    "price_pen": 179.0,
+    "badge": null,
+    "accent_color": "#0D9488",
+    "stock": 20,
+    "warranty_label": "12 meses",
+    "return_window_days": 10
+  },
+  {
+    "sku": "BRV-CAR-06",
+    "name": "Cargador Rápido GaN 65W",
+    "category": "accesorios",
+    "description": "Tres puertos (2 USB-C + 1 USB-A), tamaño compacto para viaje y oficina.",
+    "price_pen": 119.0,
+    "badge": "Compacto",
+    "accent_color": "#D97706",
+    "stock": 45,
+    "warranty_label": "90 días",
+    "return_window_days": 30
+  },
+  {
+    "sku": "BRV-BAS-07",
+    "name": "Base de Carga Magnética 3 en 1",
+    "category": "accesorios",
+    "description": "Carga simultánea para teléfono, audífonos y reloj con luz tenue nocturna.",
+    "price_pen": 149.0,
+    "badge": null,
+    "accent_color": "#115E59",
+    "stock": 30,
+    "warranty_label": "90 días",
+    "return_window_days": 30
+  },
+  {
+    "sku": "BRV-LAM-08",
+    "name": "Lámpara LED de Escritorio Brava",
+    "category": "hogar",
+    "description": "Cinco niveles de brillo, temperatura regulable y puerto USB integrado.",
+    "price_pen": 99.0,
+    "badge": "Oferta demo",
+    "accent_color": "#F59E0B",
+    "stock": 32,
+    "warranty_label": "90 días",
+    "return_window_days": 30
+  }
+]

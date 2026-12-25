@@ -21,6 +21,33 @@ flowchart LR
     POL -.->|"Opcional: Gemini / OpenAI / Ollama"| LLM["Proveedor LLM"]
 ```
 
+## Esquema de base de datos multi-negocio (Supabase / PostgreSQL + pgvector)
+
+Todas las tablas de datos incluyen `tenant_id` y **Row Level Security (RLS)** activo por negocio y por rol (`admin` / `agent`).
+
+```mermaid
+erDiagram
+    tenants ||--o{ tenant_users : "tiene usuarios"
+    tenants ||--o{ documents : "posee"
+    tenants ||--o{ products : "catalogo"
+    tenants ||--o{ orders : "recibe"
+    tenants ||--o{ incidents : "registra"
+    tenants ||--o{ claims : "gestiona"
+    tenants ||--o{ conversations : "mantiene"
+    tenants ||--o{ query_logs : "audita"
+    tenants ||--o{ tool_execution_logs : "registra tools"
+
+    documents ||--o{ document_versions : "versiona"
+    document_versions ||--o{ chunks : "contiene"
+    orders ||--o{ order_items : "incluye"
+    orders ||--o{ incidents : "asocia"
+    orders ||--o{ claims : "vincula"
+    conversations ||--o{ messages : "contiene"
+    conversations ||--o{ claims : "origina"
+    conversations ||--o{ query_logs : "traza"
+    conversations ||--o{ tool_execution_logs : "ejecuta"
+```
+
 ---
 
 ## Stack y versiones utilizadas

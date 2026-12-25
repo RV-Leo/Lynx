@@ -1,24 +1,14 @@
 {
   "daily_metrics": [
     {
-      "metric_date": "2026-12-17",
-      "pending_orders": 18,
-      "in_transit_orders": 24,
-      "delayed_orders": 4,
-      "delivered_today": 31,
-      "open_incidents": 3,
-      "on_time_rate": 89.5,
-      "notes": "Datos ficticios de demostración: ligera demora en ruta norte por congestión vehicular."
-    },
-    {
-      "metric_date": "2026-12-16",
-      "pending_orders": 15,
-      "in_transit_orders": 22,
+      "metric_date": "2026-12-25",
+      "pending_orders": 2,
+      "in_transit_orders": 3,
       "delayed_orders": 2,
-      "delivered_today": 38,
-      "open_incidents": 2,
-      "on_time_rate": 93.2,
-      "notes": "Operación simulada estable."
+      "delivered_today": 2,
+      "open_incidents": 4,
+      "on_time_rate": 81.8,
+      "notes": "Indicadores calculados a partir de los 12 pedidos ficticios de Brava Tech & Hogar."
     }
   ],
   "incidents": [
@@ -27,21 +17,54 @@
       "category": "producto_danado",
       "severity": "alta",
       "status": "en_revision",
-      "summary": "Embalaje externo golpeado reportado dentro de las 48 horas; pendiente recojo en Magdalena del Mar."
+      "summary": "Embalaje externo golpeado reportado dentro de las 48 horas; pendiente recojo en Magdalena del Mar.",
+      "suggested_action": "Coordinar recojo sin costo en 48 h y validar stock de reposición BRV-LIC-04.",
+      "reported_at": "2026-12-24T15:10:00Z"
     },
     {
       "order_code": "LYX-1004",
       "category": "retraso_transito",
       "severity": "media",
       "status": "abierta",
-      "summary": "Demora en entrega por congestión vehicular en Los Olivos; unidad reprogramada."
+      "summary": "Demora en entrega por congestión vehicular en ruta norte (Los Olivos); unidad reprogramada.",
+      "suggested_action": "Enviar actualización de nueva ventana horaria al cliente y confirmar arribo.",
+      "reported_at": "2026-12-25T10:25:00Z"
+    },
+    {
+      "order_code": "LYX-1010",
+      "category": "intento_fallido",
+      "severity": "media",
+      "status": "abierta",
+      "summary": "Primer intento fallido en Callao por ausencia de destinatario; segundo intento pendiente.",
+      "suggested_action": "Confirmar presencia de mayor de edad para el segundo intento o retiro en módulo.",
+      "reported_at": "2026-12-24T17:40:00Z"
+    },
+    {
+      "order_code": "LYX-1002",
+      "category": "embalaje_fragil",
+      "severity": "baja",
+      "status": "abierta",
+      "summary": "Pedido incluye dos electrodomésticos pequeños; requiere doble protección antes de despacho.",
+      "suggested_action": "Verificar cinta de seguridad y material amortiguador en estación de packing.",
+      "reported_at": "2026-12-25T11:30:00Z"
     },
     {
       "order_code": null,
       "category": "recepcion_almacen",
       "severity": "baja",
-      "status": "abierta",
-      "summary": "Discrepancia menor de conteo en lote de demostración de accesorios."
+      "status": "en_revision",
+      "summary": "Discrepancia menor de conteo en lote de demostración de cargadores GaN 65W.",
+      "suggested_action": "Ejecutar reconteo físico y ajustar stock antes del cierre del turno.",
+      "reported_at": "2026-12-25T08:50:00Z"
+    },
+    {
+      "order_code": "LYX-1009",
+      "category": "direccion_incompleta",
+      "severity": "baja",
+      "status": "resuelta",
+      "summary": "Faltaba referencia de departamento en Lince; se confirmó telefónicamente antes de la entrega.",
+      "suggested_action": "Sin acción pendiente; pedido entregado con conformidad.",
+      "reported_at": "2026-12-24T09:30:00Z"
     }
   ]
 }

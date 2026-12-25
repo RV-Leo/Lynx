@@ -1,0 +1,50 @@
+[
+  {
+    "tracking_code": "REC-DEMO-2001",
+    "record_type": "reclamo",
+    "order_code": "LYX-1005",
+    "claim_type": "producto_danado",
+    "status": "en_revision",
+    "priority": "alta",
+    "description": "La caja externa de la licuadora llegó abollada en una esquina y el vaso presenta una fisura leve.",
+    "conversation_summary": "Cliente reportó daño dentro de las 48 h con fotos del embalaje y etiqueta.",
+    "customer_contact_masked": "l***@ejemplo.demo",
+    "created_at": "2026-12-24T15:15:00Z"
+  },
+  {
+    "tracking_code": "ESC-DEMO-2002",
+    "record_type": "ticket_derivado",
+    "order_code": "LYX-1004",
+    "claim_type": "retraso_entrega",
+    "status": "abierto",
+    "priority": "media",
+    "description": "Cliente solicita confirmar nueva hora exacta de entrega en Los Olivos.",
+    "conversation_summary": "Derivado desde el widget tras consultar estado retrasado de LYX-1004.",
+    "customer_contact_masked": "d***@ejemplo.demo",
+    "created_at": "2026-12-25T11:05:00Z"
+  },
+  {
+    "tracking_code": "REC-DEMO-2003",
+    "record_type": "reclamo",
+    "order_code": "LYX-1010",
+    "claim_type": "reprogramacion",
+    "status": "abierto",
+    "priority": "media",
+    "description": "Solicita reprogramar segundo intento de entrega en Callao para horario de tarde.",
+    "conversation_summary": "Asistente informó política de intentos fallidos y registró solicitud con confirmación.",
+    "customer_contact_masked": "j***@ejemplo.demo",
+    "created_at": "2026-12-25T09:20:00Z"
+  },
+  {
+    "tracking_code": "ESC-DEMO-2004",
+    "record_type": "ticket_derivado",
+    "order_code": null,
+    "claim_type": "consulta_sin_respaldo",
+    "status": "resuelto",
+    "priority": "baja",
+    "description": "Cliente consultó por envíos internacionales y facturación corporativa.",
+    "conversation_summary": "No había documento sobre envíos fuera de Lima y Callao; se respondió y cerró.",
+    "customer_contact_masked": "c***@ejemplo.demo",
+    "created_at": "2026-12-23T14:00:00Z"
+  }
+]

@@ -10,7 +10,7 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - lynx_pgdata:/var/lib/postgresql/data
-      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lynx_user} -d ${POSTGRES_DB:-lynx_db}"]
       interval: 5s
@@ -24,12 +24,19 @@ services:
     container_name: lynx-ai-service
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-lynx_user}:${POSTGRES_PASSWORD:-lynx_demo_password}@postgres:5432/${POSTGRES_DB:-lynx_db}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-lynx-documents}
       LLM_PROVIDER: ${LLM_PROVIDER:-demo}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-local-hash-384}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.30}
       RAG_TOP_K: ${RAG_TOP_K:-5}
+      DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-00000000-0000-4000-8000-000000000001}
       DATA_DIR: /app/data
       UPLOADS_DIR: /app/uploads
     volumes:
@@ -58,8 +65,14 @@ services:
       API_HOST: 0.0.0.0
       DATABASE_URL: postgresql://${POSTGRES_USER:-lynx_user}:${POSTGRES_PASSWORD:-lynx_demo_password}@postgres:5432/${POSTGRES_DB:-lynx_db}
       AI_SERVICE_URL: http://ai-service:8000
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      ADMIN_AUTH_MODE: ${ADMIN_AUTH_MODE:-demo}
+      DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-00000000-0000-4000-8000-000000000001}
       MAX_MESSAGE_LENGTH: ${MAX_MESSAGE_LENGTH:-600}
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-60}
+      WIDGET_RATE_LIMIT_MAX: ${WIDGET_RATE_LIMIT_MAX:-25}
     ports:
       - "${API_PORT:-3001}:3001"
     depends_on:

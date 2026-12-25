@@ -2,6 +2,9 @@
 .env
 .env.local
 .env.*.local
+*.key
+*.pem
+service_role*
 
 # Node.js / Next.js
 node_modules/
@@ -16,6 +19,9 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# Archivos subidos en local (fallback de Storage)
+uploads/
 
 # Logs y temporales
 *.log
