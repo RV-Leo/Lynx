@@ -3,8 +3,10 @@ import type {
   ChatResponsePayload,
   DocumentDetail,
   DocumentSummary,
+  DocumentVersionSummary,
   LogisticsSummary,
   OrderRecord,
+  PendingActionConfirmation,
 } from "./types.js";
 
 export class AiServiceError extends Error {
@@ -17,24 +19,45 @@ export class AiServiceError extends Error {
   }
 }
 
+export interface ChatRequestInput {
+  message: string;
+  session_id: string;
+  tenant_id?: string;
+  channel?: "admin" | "widget" | "api";
+  history: Array<{ role: "user" | "assistant" | "tool" | "system"; content: string }>;
+  confirm_action?: PendingActionConfirmation | null;
+}
+
 export interface AiClient {
   health(): Promise<AiHealthResponse>;
-  chat(payload: {
-    message: string;
-    session_id: string;
-    history: Array<{ role: "user" | "assistant"; content: string }>;
-  }): Promise<ChatResponsePayload>;
-  getOrder(code: string): Promise<OrderRecord | null>;
-  getMetrics(): Promise<LogisticsSummary>;
-  listDocuments(): Promise<DocumentSummary[]>;
-  getDocument(slug: string): Promise<DocumentDetail | null>;
-  uploadDocument(file: Buffer, filename: string): Promise<DocumentDetail>;
-  replaceDocument(id: number, file: Buffer, filename: string): Promise<DocumentDetail>;
-  deleteDocument(id: number): Promise<void>;
+  chat(payload: ChatRequestInput): Promise<ChatResponsePayload>;
+  chatStream(payload: ChatRequestInput): Promise<Response>;
+  getOrder(code: string, tenantId?: string): Promise<OrderRecord | null>;
+  getMetrics(tenantId?: string): Promise<LogisticsSummary>;
+  listDocuments(tenantId?: string): Promise<DocumentSummary[]>;
+  getDocument(slug: string, tenantId?: string): Promise<DocumentDetail | null>;
+  listDocumentVersions?(ref: string, tenantId?: string): Promise<DocumentVersionSummary[]>;
+  uploadDocument(
+    file: Buffer,
+    filename: string,
+    meta?: { title?: string; category?: string; effectiveDate?: string; tenantId?: string }
+  ): Promise<DocumentDetail>;
+  replaceDocument(
+    id: string | number,
+    file: Buffer,
+    filename: string,
+    meta?: { title?: string; category?: string; effectiveDate?: string; tenantId?: string }
+  ): Promise<DocumentDetail>;
+  archiveDocument?(id: string | number, archived: boolean, tenantId?: string): Promise<DocumentDetail>;
+  deleteDocument(id: string | number, tenantId?: string): Promise<void>;
 }
 
 export class HttpAiClient implements AiClient {
-  constructor(private readonly baseUrl: string, private readonly timeoutMs = 15000) {}
+  constructor(private readonly baseUrl: string, private readonly timeoutMs = 20000) {}
+
+  private tenantHeaders(tenantId?: string): Record<string, string> {
+    return tenantId ? { "X-Tenant-Id": tenantId } : {};
+  }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
     const controller = new AbortController();
@@ -44,9 +67,10 @@ export class HttpAiClient implements AiClient {
       const response = await fetch(`${this.baseUrl}${path}`, {
         ...init,
         signal: controller.signal,
-        headers: init?.body instanceof FormData
-          ? { ...(init.headers ?? {}) }
-          : { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+        headers:
+          init?.body instanceof FormData
+            ? { ...(init.headers ?? {}) }
+            : { "Content-Type": "application/json", ...(init?.headers ?? {}) },
       });
 
       if (response.status === 404) {
@@ -64,13 +88,8 @@ export class HttpAiClient implements AiClient {
       if (response.status === 204) return undefined as T;
       return (await response.json()) as T;
     } catch (err) {
-      if (err instanceof AiServiceError) {
-        throw err;
-      }
-      throw new AiServiceError(
-        "El servicio de IA no está disponible en este momento.",
-        503
-      );
+      if (err instanceof AiServiceError) throw err;
+      throw new AiServiceError("El servicio de IA no está disponible en este momento.", 503);
     } finally {
       clearTimeout(timer);
     }
@@ -80,62 +99,112 @@ export class HttpAiClient implements AiClient {
     return this.request<AiHealthResponse>("/health");
   }
 
-  chat(payload: {
-    message: string;
-    session_id: string;
-    history: Array<{ role: "user" | "assistant"; content: string }>;
-  }): Promise<ChatResponsePayload> {
+  chat(payload: ChatRequestInput): Promise<ChatResponsePayload> {
     return this.request<ChatResponsePayload>("/chat", {
       method: "POST",
+      headers: this.tenantHeaders(payload.tenant_id),
       body: JSON.stringify(payload),
     });
   }
 
-  async getOrder(code: string): Promise<OrderRecord | null> {
+  async chatStream(payload: ChatRequestInput): Promise<Response> {
+    const response = await fetch(`${this.baseUrl}/chat/stream`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...this.tenantHeaders(payload.tenant_id),
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw new AiServiceError(`El servicio de IA no pudo abrir el stream (${response.status}).`, 503);
+    }
+    return response;
+  }
+
+  async getOrder(code: string, tenantId?: string): Promise<OrderRecord | null> {
     try {
-      return await this.request<OrderRecord>(`/orders/${encodeURIComponent(code)}`);
+      return await this.request<OrderRecord>(`/orders/${encodeURIComponent(code)}`, {
+        headers: this.tenantHeaders(tenantId),
+      });
     } catch (err) {
-      if (err instanceof AiServiceError && err.statusCode === 404) {
-        return null;
-      }
+      if (err instanceof AiServiceError && err.statusCode === 404) return null;
       throw err;
     }
   }
 
-  getMetrics(): Promise<LogisticsSummary> {
-    return this.request<LogisticsSummary>("/metrics");
+  getMetrics(tenantId?: string): Promise<LogisticsSummary> {
+    return this.request<LogisticsSummary>("/metrics", { headers: this.tenantHeaders(tenantId) });
   }
 
-  listDocuments(): Promise<DocumentSummary[]> {
-    return this.request<DocumentSummary[]>("/documents");
+  listDocuments(tenantId?: string): Promise<DocumentSummary[]> {
+    return this.request<DocumentSummary[]>("/v1/documents", { headers: this.tenantHeaders(tenantId) });
   }
 
-  async getDocument(slug: string): Promise<DocumentDetail | null> {
+  async getDocument(slug: string, tenantId?: string): Promise<DocumentDetail | null> {
     try {
-      return await this.request<DocumentDetail>(`/documents/${encodeURIComponent(slug)}`);
+      return await this.request<DocumentDetail>(`/v1/documents/${encodeURIComponent(slug)}`, {
+        headers: this.tenantHeaders(tenantId),
+      });
     } catch (err) {
-      if (err instanceof AiServiceError && err.statusCode === 404) {
-        return null;
-      }
+      if (err instanceof AiServiceError && err.statusCode === 404) return null;
       throw err;
     }
   }
 
-  private upload(path: string, file: Buffer, filename: string, method: string): Promise<DocumentDetail> {
+  listDocumentVersions(ref: string, tenantId?: string): Promise<DocumentVersionSummary[]> {
+    return this.request<DocumentVersionSummary[]>(`/v1/documents/${encodeURIComponent(ref)}/versions`, {
+      headers: this.tenantHeaders(tenantId),
+    });
+  }
+
+  private upload(
+    path: string,
+    file: Buffer,
+    filename: string,
+    method: string,
+    meta?: { title?: string; category?: string; effectiveDate?: string; tenantId?: string }
+  ): Promise<DocumentDetail> {
     const form = new FormData();
     form.append("file", new Blob([new Uint8Array(file)], { type: "application/pdf" }), filename);
-    return this.request<DocumentDetail>(path, { method, body: form, headers: {} });
+    if (meta?.title) form.append("title", meta.title);
+    if (meta?.category) form.append("category", meta.category);
+    if (meta?.effectiveDate) form.append("effective_date", meta.effectiveDate);
+    return this.request<DocumentDetail>(path, {
+      method,
+      body: form,
+      headers: this.tenantHeaders(meta?.tenantId),
+    });
   }
 
-  uploadDocument(file: Buffer, filename: string): Promise<DocumentDetail> {
-    return this.upload("/v1/documents", file, filename, "POST");
+  uploadDocument(
+    file: Buffer,
+    filename: string,
+    meta?: { title?: string; category?: string; effectiveDate?: string; tenantId?: string }
+  ): Promise<DocumentDetail> {
+    return this.upload("/v1/documents", file, filename, "POST", meta);
   }
 
-  replaceDocument(id: number, file: Buffer, filename: string): Promise<DocumentDetail> {
-    return this.upload(`/v1/documents/${id}`, file, filename, "PUT");
+  replaceDocument(
+    id: string | number,
+    file: Buffer,
+    filename: string,
+    meta?: { title?: string; category?: string; effectiveDate?: string; tenantId?: string }
+  ): Promise<DocumentDetail> {
+    return this.upload(`/v1/documents/${encodeURIComponent(String(id))}`, file, filename, "PUT", meta);
   }
 
-  deleteDocument(id: number): Promise<void> {
-    return this.request<void>(`/v1/documents/${id}`, { method: "DELETE" });
+  archiveDocument(id: string | number, archived: boolean, tenantId?: string): Promise<DocumentDetail> {
+    return this.request<DocumentDetail>(
+      `/v1/documents/${encodeURIComponent(String(id))}/archive?archived=${archived ? "true" : "false"}`,
+      { method: "POST", headers: this.tenantHeaders(tenantId) }
+    );
+  }
+
+  deleteDocument(id: string | number, tenantId?: string): Promise<void> {
+    return this.request<void>(`/v1/documents/${encodeURIComponent(String(id))}`, {
+      method: "DELETE",
+      headers: this.tenantHeaders(tenantId),
+    });
   }
 }

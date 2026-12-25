@@ -5,10 +5,18 @@ from typing import Optional
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .agents.coordinator import classify_intent
+from .agents.coordinator import classify_intent, detect_claim_type, extract_order_code
 from .agents.logistics_agent import handle_logistics_query
-from .agents.orders_agent import handle_orders_query
+from .agents.orders_agent import STATUS_LABELS, handle_orders_query
 from .agents.policies_agent import handle_policies_query
+from .agents.tools import (
+    TOOL_DECLARATIONS,
+    execute_crear_reclamo,
+    execute_derivar_a_humano,
+    prepare_crear_reclamo,
+    prepare_derivar_a_humano,
+    tool_consultar_pedido,
+)
 from .config import settings
 from .documents_pipeline import DocumentValidationError, build_pdf_document, slug_from_filename
 from .llm import active_response_mode
@@ -80,23 +88,147 @@ def create_app() -> FastAPI:
             detail=detail,
         )
 
+    @app.get("/tools")
+    def list_tools() -> dict:
+        return {"tools": TOOL_DECLARATIONS}
+
     def _run_chat(payload: ChatRequest, repo: DataRepository, tenant_id: str) -> ChatResponse:
         started = perf_counter()
         tenant_settings = repo.get_tenant_settings(tenant_id) if hasattr(repo, "get_tenant_settings") else None
-        intent = classify_intent(payload.message)
+        mode = active_response_mode(settings)
+        provider = settings.llm_provider if mode == "llm" else "demo"
+        model = settings.llm_model if mode == "llm" else "demo"
 
-        if intent == "orders":
-            result = handle_orders_query(payload.message, repo, settings, tenant_id=tenant_id)
-        elif intent == "logistics":
-            result = handle_logistics_query(repo, settings, payload.message, tenant_id=tenant_id)
+        # 1. Si viene una confirmación explícita del cliente para una acción con efecto secundario
+        if payload.confirm_action:
+            action = payload.confirm_action
+            tool_name = action.get("tool_name")
+            args = action.get("arguments") or {}
+            if tool_name == "crear_reclamo":
+                claim, tool_log = execute_crear_reclamo(
+                    codigo=args.get("codigo"),
+                    tipo=args.get("tipo", "otro"),
+                    descripcion=args.get("descripcion", payload.message),
+                    history=payload.history,
+                    latest_message=payload.message,
+                    repo=repo,
+                    tenant_id=tenant_id,
+                )
+                result = ChatResponse(
+                    answer=(
+                        f"Listo, registré tu reclamo con el número de seguimiento **{claim.tracking_code}**.\n"
+                        f"- **Tipo:** {claim.claim_type}\n"
+                        f"- **Pedido:** {claim.order_code or 'No especificado'}\n"
+                        f"- **Estado:** {claim.status}\n\n"
+                        "Nuestro equipo revisará tu caso y te contactará a la brevedad."
+                    ),
+                    intent="claims",
+                    mode=mode,
+                    provider=provider,
+                    model=model,
+                    embedding_model=settings.embedding_model,
+                    claim_data=claim,
+                    tool_executions=[tool_log],
+                    escalated=False,
+                    answered=True,
+                )
+            elif tool_name == "derivar_a_humano":
+                claim, tool_log = execute_derivar_a_humano(
+                    motivo=args.get("motivo", payload.message),
+                    history=payload.history,
+                    latest_message=payload.message,
+                    repo=repo,
+                    tenant_id=tenant_id,
+                    order_code=extract_order_code(payload.message),
+                )
+                result = ChatResponse(
+                    answer=(
+                        f"Perfecto, creé el ticket **{claim.tracking_code}** y adjunté el resumen de nuestra conversación.\n"
+                        f"- **Motivo:** {claim.description}\n"
+                        f"- **Estado:** {claim.status}\n\n"
+                        "Un agente humano continuará tu atención desde la bandeja de soporte."
+                    ),
+                    intent="handoff",
+                    mode=mode,
+                    provider=provider,
+                    model=model,
+                    embedding_model=settings.embedding_model,
+                    claim_data=claim,
+                    tool_executions=[tool_log],
+                    escalated=True,
+                    answered=True,
+                )
+            else:
+                raise HTTPException(status_code=400, detail="Acción de confirmación no soportada.")
         else:
-            result = handle_policies_query(
-                payload.message,
-                repo,
-                settings,
-                tenant_id=tenant_id,
-                tenant_settings=tenant_settings,
-            )
+            intent = classify_intent(payload.message)
+            if intent == "claims":
+                code = extract_order_code(payload.message)
+                claim_type = detect_claim_type(payload.message)
+                pending, tool_log = prepare_crear_reclamo(
+                    codigo=code,
+                    tipo=claim_type,
+                    descripcion=payload.message,
+                    repo=repo,
+                    tenant_id=tenant_id,
+                )
+                result = ChatResponse(
+                    answer=(
+                        "Puedo registrar tu reclamo ahora mismo, pero antes necesito tu **confirmación** "
+                        "porque esta acción crea un registro en el sistema:\n"
+                        f"- {pending.summary}"
+                    ),
+                    intent="claims",
+                    mode=mode,
+                    provider=provider,
+                    model=model,
+                    embedding_model=settings.embedding_model,
+                    tool_executions=[tool_log],
+                    pending_confirmation=pending,
+                    answered=True,
+                )
+            elif intent == "handoff":
+                pending, tool_log = prepare_derivar_a_humano(
+                    motivo=payload.message,
+                    repo=repo,
+                    tenant_id=tenant_id,
+                )
+                result = ChatResponse(
+                    answer=(
+                        "Claro, puedo derivar tu caso a un agente humano con el resumen de esta conversación. "
+                        "Por favor **confirma** para generar el ticket de atención."
+                    ),
+                    intent="handoff",
+                    mode=mode,
+                    provider=provider,
+                    model=model,
+                    embedding_model=settings.embedding_model,
+                    tool_executions=[tool_log],
+                    pending_confirmation=pending,
+                    escalated=True,
+                    answered=True,
+                )
+            elif intent == "orders":
+                code = extract_order_code(payload.message)
+                if code:
+                    order, tool_log = tool_consultar_pedido(code, repo, tenant_id=tenant_id)
+                    result = handle_orders_query(payload.message, repo, settings, tenant_id=tenant_id)
+                    result.tool_executions.append(tool_log)
+                    if order:
+                        status_label = STATUS_LABELS.get(order.status, order.status)
+                        tool_log.result_summary = f"Pedido {order.code} ({status_label}) consultado."
+                else:
+                    result = handle_orders_query(payload.message, repo, settings, tenant_id=tenant_id)
+            elif intent == "logistics":
+                result = handle_logistics_query(repo, settings, payload.message, tenant_id=tenant_id)
+            else:
+                result = handle_policies_query(
+                    payload.message,
+                    repo,
+                    settings,
+                    tenant_id=tenant_id,
+                    tenant_settings=tenant_settings,
+                )
 
         latency_ms = int((perf_counter() - started) * 1000)
         result.latency_ms = latency_ms
@@ -328,7 +460,7 @@ def create_app() -> FastAPI:
         if not current:
             raise HTTPException(status_code=404, detail="Documento no encontrado.")
         if current.is_demo:
-            raise HTTPException(status_code=409, detail="Los documentos base de demostración se archivan, no se eliminan.")
+            raise HTTPException(status_code=409, detail="Los documentos base se archivan, no se eliminan.")
         repo.delete_document(str(current.id), tenant_id=tid)
 
     return app
