@@ -19,6 +19,16 @@ export interface AppDependencies {
 const ORDER_CODE_REGEX = /^LYX-\d{3,6}$/i;
 const SESSION_REGEX = /^[a-zA-Z0-9_-]{3,120}$/;
 
+type WidgetTenantResolution =
+  | {
+      ok: true;
+      tenant: NonNullable<Awaited<ReturnType<ConversationStore["getTenantByPublicKey"]>>>;
+    }
+  | {
+      ok: false;
+      error: { status: number; code: string; message: string };
+    };
+
 function loadWidgetSource(): string {
   const candidates = [
     path.resolve(process.cwd(), "../widget/lynx-widget.js"),
@@ -187,23 +197,51 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   });
 
   // ---- Endpoints públicos del Widget (solo chatear, clave pública + dominio + rate limit) ----
-  async function resolveWidgetTenant(key: string | undefined, origin: string | undefined, ip: string) {
-    if (!key) return { error: { status: 401, code: "missing_key", message: "Falta la clave pública del widget (data-key)." } };
+  async function resolveWidgetTenant(
+    key: string | undefined,
+    origin: string | undefined,
+    ip: string
+  ): Promise<WidgetTenantResolution> {
+    if (!key) {
+      return {
+        ok: false,
+        error: { status: 401, code: "missing_key", message: "Falta la clave pública del widget (data-key)." },
+      };
+    }
     if (!checkWidgetRateLimit(key, ip)) {
-      return { error: { status: 429, code: "rate_limit_exceeded", message: "Límite de mensajes por minuto alcanzado. Intenta en unos segundos." } };
+      return {
+        ok: false,
+        error: {
+          status: 429,
+          code: "rate_limit_exceeded",
+          message: "Límite de mensajes por minuto alcanzado. Intenta en unos segundos.",
+        },
+      };
     }
     const tenant = await store.getTenantByPublicKey(key);
-    if (!tenant) return { error: { status: 401, code: "invalid_key", message: "Clave pública del widget inválida." } };
-    if (!isAllowedWidgetOrigin(origin, tenant.allowed_domains)) {
-      return { error: { status: 403, code: "domain_not_allowed", message: "Este dominio no está autorizado para usar el widget." } };
+    if (!tenant) {
+      return {
+        ok: false,
+        error: { status: 401, code: "invalid_key", message: "Clave pública del widget inválida." },
+      };
     }
-    return { tenant };
+    if (!isAllowedWidgetOrigin(origin, tenant.allowed_domains)) {
+      return {
+        ok: false,
+        error: {
+          status: 403,
+          code: "domain_not_allowed",
+          message: "Este dominio no está autorizado para usar el widget.",
+        },
+      };
+    }
+    return { ok: true, tenant };
   }
 
   app.get("/api/widget/config", async (request, reply) => {
     const key = String((request.query as { key?: string }).key ?? request.headers["x-lynx-key"] ?? "").trim();
     const resolved = await resolveWidgetTenant(key, request.headers.origin, request.ip);
-    if ("error" in resolved) {
+    if (!resolved.ok) {
       return reply.status(resolved.error.status).send({ error: resolved.error.code, message: resolved.error.message });
     }
     let mode = "demo";
@@ -228,7 +266,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.post("/api/widget/chat", async (request, reply) => {
     const key = String(request.headers["x-lynx-key"] ?? "").trim();
     const resolved = await resolveWidgetTenant(key, request.headers.origin, request.ip);
-    if ("error" in resolved) {
+    if (!resolved.ok) {
       return reply.status(resolved.error.status).send({ error: resolved.error.code, message: resolved.error.message });
     }
     const parsed = chatBodySchema.safeParse(request.body);
@@ -275,7 +313,7 @@ export function buildApp(deps: AppDependencies): FastifyInstance {
   app.post("/api/widget/chat/stream", async (request, reply) => {
     const key = String(request.headers["x-lynx-key"] ?? "").trim();
     const resolved = await resolveWidgetTenant(key, request.headers.origin, request.ip);
-    if ("error" in resolved) {
+    if (!resolved.ok) {
       return reply.status(resolved.error.status).send({ error: resolved.error.code, message: resolved.error.message });
     }
     const parsed = chatBodySchema.safeParse(request.body);

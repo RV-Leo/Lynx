@@ -38,14 +38,20 @@ function authHeaders(): Record<string, string> {
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    const baseHeaders = init?.body instanceof FormData ? {} : { "Content-Type": "application/json" };
+    const headers = new Headers();
+    if (!(init?.body instanceof FormData)) {
+      headers.set("Content-Type", "application/json");
+    }
+    for (const [name, value] of Object.entries(authHeaders())) {
+      headers.set(name, value);
+    }
+    new Headers(init?.headers).forEach((value, name) => {
+      headers.set(name, value);
+    });
+
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
-      headers: {
-        ...baseHeaders,
-        ...authHeaders(),
-        ...(init?.headers ?? {}),
-      },
+      headers,
     });
   } catch {
     throw new Error(

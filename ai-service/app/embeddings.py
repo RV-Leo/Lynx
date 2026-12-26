@@ -2,7 +2,6 @@ import hashlib
 import math
 import re
 import unicodedata
-import httpx
 
 EMBEDDING_DIM = 384
 
@@ -95,6 +94,7 @@ def embed_text_configurable(
 
     if p == "openai" and key:
         try:
+            import httpx
             res = httpx.post(
                 "https://api.openai.com/v1/embeddings",
                 headers={"Authorization": f"Bearer {key}"},
@@ -109,6 +109,7 @@ def embed_text_configurable(
 
     if p == "gemini" and key:
         try:
+            import httpx
             gem_model = model or "text-embedding-004"
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{gem_model}:embedContent?key={key}"
             res = httpx.post(
@@ -146,6 +147,17 @@ def keyword_overlap_score(query: str, document_text: str) -> float:
     for qt in q_tokens:
         if qt in d_tokens:
             matches += 1.0
-        elif len(qt) >= 4 and any(dt.startswith(qt[:4]) or qt.startswith(dt[:4]) for dt in d_tokens if len(dt) >= 4):
-            matches += 0.85
+        elif len(qt) >= 5:
+            matched = False
+            for dt in d_tokens:
+                if len(dt) < 5:
+                    continue
+                min_len = min(len(qt), len(dt))
+                # Solo tolerar variaciones morfológicas reales (plural/género/conjugación), no prefijos cortos de 4 letras.
+                req_prefix = max(5, math.ceil(min_len * 0.78))
+                if qt[:req_prefix] == dt[:req_prefix] and abs(len(qt) - len(dt)) <= 3:
+                    matched = True
+                    break
+            if matched:
+                matches += 0.85
     return min(1.0, matches / len(q_tokens))

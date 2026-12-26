@@ -7,6 +7,12 @@ from app.config import settings
 from app.main import app, get_repository
 from app.chunker import chunk_token_windows
 from app.documents_pipeline import DocumentValidationError, validate_pdf
+from app.agents.tools import (
+    execute_crear_reclamo,
+    prepare_crear_reclamo,
+    tool_consultar_pedido,
+)
+from app.models import ChatHistoryMessage, OrderRecord, TenantSettings
 from scripts.seed_and_index import _find_project_root
 from app.repository import DatabaseUnavailableError, InMemoryRepository
 
@@ -105,6 +111,66 @@ def test_order_lookup_valid_and_missing(client: TestClient):
     assert resp_missing.status_code == 200
     assert resp_missing.json()["escalated"] is True
     assert resp_missing.json()["order_data"] is None
+
+
+def test_agent_tools_require_confirmation_and_mask_pii():
+    repo = InMemoryRepository(str(DATA_DIR))
+    tenant_id = repo.default_tenant_id
+    claims_before = len(repo.claims[tenant_id])
+
+    pending, pending_log = prepare_crear_reclamo(
+        codigo="LYX-1001",
+        tipo="producto_danado",
+        descripcion="Escríbeme a cliente@ejemplo.test, el producto llegó roto",
+        repo=repo,
+        tenant_id=tenant_id,
+    )
+    assert pending.tool_name == "crear_reclamo"
+    assert pending_log.status == "pending_confirmation"
+    assert len(repo.claims[tenant_id]) == claims_before
+    assert "cliente@ejemplo.test" not in str(repo.tool_logs)
+
+    claim, executed_log = execute_crear_reclamo(
+        codigo="LYX-1001",
+        tipo="producto_danado",
+        descripcion="Escríbeme a cliente@ejemplo.test, el producto llegó roto",
+        history=[ChatHistoryMessage(role="user", content="Mi correo es cliente@ejemplo.test")],
+        latest_message="El producto llegó roto",
+        repo=repo,
+        tenant_id=tenant_id,
+    )
+    assert claim.tracking_code.startswith("REC-")
+    assert executed_log.confirmed is True
+    assert len(repo.claims[tenant_id]) == claims_before + 1
+    assert "cliente@ejemplo.test" not in claim.description + claim.conversation_summary
+    assert "cliente@ejemplo.test" not in str(repo.tool_logs)
+
+    order, lookup_log = tool_consultar_pedido("lyx-1001", repo, tenant_id=tenant_id)
+    assert order is not None and order.code == "LYX-1001"
+    assert lookup_log.tool_name == "consultar_pedido"
+    assert repo.tool_logs[-1]["tenant_id"] == tenant_id
+
+
+def test_memory_repository_isolates_tenants():
+    repo = InMemoryRepository(str(DATA_DIR))
+    tenant_a = repo.default_tenant_id
+    tenant_b = "00000000-0000-4000-8000-000000000002"
+    repo.register_tenant(
+        TenantSettings(id=tenant_b, slug="otro-negocio", name="Otro negocio", public_key="pk_otro")
+    )
+    repo.orders[(tenant_b, "LYX-9001")] = OrderRecord(
+        tenant_id=tenant_b,
+        code="LYX-9001",
+        customer_alias="Cliente ficticio",
+        status="recibido",
+        district="Miraflores",
+        total_pen=10,
+        tracking_note="Pedido de prueba",
+    )
+
+    assert repo.get_order("LYX-9001", tenant_id=tenant_a) is None
+    assert repo.get_order("LYX-1001", tenant_id=tenant_b) is None
+    assert repo.get_order("LYX-9001", tenant_id=tenant_b) is not None
 
 
 def test_logistics_metrics_endpoint_and_chat(client: TestClient):

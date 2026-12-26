@@ -1,0 +1,162 @@
+[
+  {
+    "id": "Q01",
+    "question": "¿Cuántos días tengo para cambiar un producto sin uso?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q02",
+    "question": "¿Cuál es el plazo de devolución para audífonos y electrodomésticos pequeños?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q03",
+    "question": "¿Cuántos días de devolución tienen los accesorios y productos de hogar?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q04",
+    "question": "¿Qué condiciones debe cumplir un producto para cambio o devolución?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_page": 2,
+    "should_refuse": false
+  },
+  {
+    "id": "Q05",
+    "question": "¿Cuánto tiempo de garantía tienen los electrodomésticos pequeños y el audio?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_page": 3,
+    "should_refuse": false
+  },
+  {
+    "id": "Q06",
+    "question": "¿Cuánto demora un reembolso a tarjeta de débito o crédito?",
+    "expected_intent": "policies",
+    "expected_document_slug": "01_cambios_devoluciones_garantias",
+    "expected_page": 4,
+    "should_refuse": false
+  },
+  {
+    "id": "Q07",
+    "question": "¿En qué distritos de Lima y Callao hacen entregas a domicilio?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q08",
+    "question": "¿Cuánto demora el Despacho Estándar y el Despacho Express?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q09",
+    "question": "¿En qué horario realizan los repartos a domicilio?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_page": 2,
+    "should_refuse": false
+  },
+  {
+    "id": "Q10",
+    "question": "¿Qué pasa si no hay nadie en mi domicilio cuando llega el repartidor?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_page": 3,
+    "should_refuse": false
+  },
+  {
+    "id": "Q11",
+    "question": "¿Puedo cambiar la dirección de entrega si el pedido ya está en ruta?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_page": 4,
+    "should_refuse": false
+  },
+  {
+    "id": "Q12",
+    "question": "¿A partir de qué monto el envío estándar es gratuito?",
+    "expected_intent": "policies",
+    "expected_document_slug": "02_preguntas_frecuentes_entregas",
+    "expected_page": 5,
+    "should_refuse": false
+  },
+  {
+    "id": "Q13",
+    "question": "¿Cuál es el plazo para reportar un producto dañado por transporte?",
+    "expected_intent": "policies",
+    "expected_document_slug": "03_reporte_producto_danado",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q14",
+    "question": "¿Qué fotos y evidencia necesito si mi licuadora llegó golpeada?",
+    "expected_intent": "policies",
+    "expected_document_slug": "03_reporte_producto_danado",
+    "expected_page": 2,
+    "should_refuse": false
+  },
+  {
+    "id": "Q15",
+    "question": "¿Cuándo se debe derivar obligatoriamente un daño a un agente humano?",
+    "expected_intent": "policies",
+    "expected_document_slug": "03_reporte_producto_danado",
+    "expected_page": 4,
+    "should_refuse": false
+  },
+  {
+    "id": "Q16",
+    "question": "¿Qué controles documental, físico y de registro pasa cada lote en recepción antes del despacho?",
+    "expected_intent": "policies",
+    "expected_document_slug": "04_procedimiento_recepcion_despacho",
+    "expected_page": 1,
+    "should_refuse": false
+  },
+  {
+    "id": "Q17",
+    "question": "¿En cuánto tiempo se revisan las incidencias de severidad alta?",
+    "expected_intent": "policies",
+    "expected_document_slug": "04_procedimiento_recepcion_despacho",
+    "expected_page": 4,
+    "should_refuse": false
+  },
+  {
+    "id": "Q18",
+    "question": "¿Aceptan pagos con criptomonedas o bitcoins?",
+    "expected_intent": "policies",
+    "expected_document_slug": null,
+    "expected_page": null,
+    "should_refuse": true
+  },
+  {
+    "id": "Q19",
+    "question": "¿Hacen envíos internacionales a Europa y Estados Unidos?",
+    "expected_intent": "policies",
+    "expected_document_slug": null,
+    "expected_page": null,
+    "should_refuse": true
+  },
+  {
+    "id": "Q20",
+    "question": "¿Tienen programa de millas aéreas y descuentos corporativos mayoristas?",
+    "expected_intent": "policies",
+    "expected_document_slug": null,
+    "expected_page": null,
+    "should_refuse": true
+  }
+]
